@@ -79,10 +79,18 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
 .dr input{margin-top:4px;width:20px;height:20px;accent-color:var(--ac);flex:none}
 .dr .nm{font-weight:600;word-break:break-word;font-size:15px}
 .dr small{display:block;color:var(--mut);font-size:12.5px;word-break:break-word;margin-top:2px}
+.vt input[type=range]{padding:0;border:0;background:none;height:28px;accent-color:var(--ac)}
+#viewer.m-night #vscroll{background:#0a0a0c}
+#viewer.m-night .page{background:#000;box-shadow:none}
+#viewer.m-night .page canvas{filter:invert(1) hue-rotate(180deg) brightness(var(--dim,1))}
+#viewer.m-sepia #vscroll{background:#3a3226}
+#viewer.m-sepia .page{background:#f3e7c9}
+#viewer.m-sepia .page canvas{filter:sepia(.45) brightness(var(--dim,1))}
+#viewer.m-day.dim .page canvas{filter:brightness(var(--dim,1))}
 .bml{font-size:13px;margin-top:5px;color:var(--ac);word-break:break-word}
 .pgb{border:1px solid var(--bd);background:var(--ac2);color:var(--ac);font-weight:700;font-size:14px;border-radius:99px;padding:7px 12px;white-space:nowrap}
 .vb{padding:8px 14px;background:var(--card);border-top:1px solid var(--bd)}
-.vb input{width:100%;height:28px;margin:0;accent-color:var(--ac)}
+.vb input{flex:1;min-width:0;height:28px;margin:0;accent-color:var(--ac)}
 .page{background:#fff;margin:0 auto 8px;box-shadow:0 1px 6px rgba(0,0,0,.35)}
 .page canvas{display:block;width:100%;height:auto}
 .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:25;display:none;align-items:flex-end}
@@ -134,10 +142,13 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
     <div class="meta" id="vcnt" style="font-size:13px;margin-top:4px"></div>
     <div class="row" style="margin-top:8px;gap:8px"><button class="btn" id="zout" aria-label="Zoom moins">−</button><span class="meta" id="zlab" style="flex:1;text-align:center;font-size:14px"></span><button class="btn" id="zin" aria-label="Zoom plus">＋</button></div>
     <button class="btn" id="vshare" style="width:100%;margin-top:8px">📤 Partager des pages de ce document…</button>
+    <div style="margin-top:12px;font-weight:600;font-size:14px">Affichage</div>
+    <div class="row" id="vmodes" style="gap:6px;margin-top:6px"><button class="chip" data-vm="day">☀️ Jour</button><button class="chip" data-vm="sepia">📜 Sépia</button><button class="chip" data-vm="night">🌙 Nuit</button><button class="chip" data-vm="auto">Auto</button></div>
+    <div class="row" style="margin-top:6px;gap:10px"><span class="meta" style="font-size:13px;white-space:nowrap">Luminosité</span><input type="range" id="vdim" min="30" max="100" value="100" aria-label="Luminosité des pages"></div>
     <div style="margin-top:12px;font-weight:600;font-size:14px">🔖 Marque-pages</div><div id="vbml"></div>
   </div>
   <div id="vscroll"><div id="pages"></div></div>
-  <div class="vb"><input type="range" id="vslide" min="1" max="1" value="1" aria-label="Défiler les pages"></div>
+  <div class="vb" style="display:flex;align-items:center;gap:8px"><button class="ib" id="vnight" aria-label="Mode nuit" style="width:44px;flex:none">🌙</button><input type="range" id="vslide" min="1" max="1" value="1" aria-label="Défiler les pages"></div>
 </div>
 
 <div class="ov" id="dupov" style="z-index:22">
@@ -612,6 +623,26 @@ $('#fbtn').onclick=filterSheet;
 
 
 
+
+/* ---------- mode lecture (jour / sépia / nuit) ---------- */
+let VM='day',VD=100;
+try{VM=localStorage.getItem('vmode')||'day';VD=+localStorage.getItem('vdim')||100}catch(e){}
+const darkMq=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;
+const effMode=()=>VM==='auto'?(darkMq&&darkMq.matches?'night':'day'):VM;
+function applyView(){
+ const ov=$('#viewer'),eff=effMode();
+ ov.classList.remove('m-day','m-sepia','m-night');ov.classList.add('m-'+eff);
+ ov.classList.toggle('dim',VD<100);ov.style.setProperty('--dim',VD/100);
+ document.querySelectorAll('[data-vm]').forEach(b=>b.classList.toggle('on',b.dataset.vm===VM));
+ $('#vdim').value=VD;$('#vnight').textContent=eff==='night'?'☀️':'🌙';
+}
+function saveView(){try{localStorage.setItem('vmode',VM);localStorage.setItem('vdim',VD)}catch(e){}}
+if(darkMq&&darkMq.addEventListener)darkMq.addEventListener('change',applyView);
+$('#vmodes').onclick=e=>{const b=e.target.closest('[data-vm]');if(!b)return;VM=b.dataset.vm;saveView();applyView()};
+$('#vdim').oninput=e=>{VD=+e.target.value;saveView();applyView()};
+$('#vnight').onclick=()=>{VM=effMode()==='night'?'day':'night';saveView();applyView()};
+applyView();
+
 /* ---------- marque-pages et reprise de lecture ---------- */
 let lpT=0;
 function lpSave(){clearTimeout(lpT);lpT=setTimeout(()=>{if(V&&V.cur>0&&V.d.lastPage!==V.cur){V.d.lastPage=V.cur;S.put(V.d).catch(()=>{})}},1500)}
@@ -994,7 +1025,7 @@ function backupSheet(){
    <button class="btn" id="ba">Étiqueter automatiquement les documents sans étiquette</button>
    <button class="btn" id="bu">Mettre à jour l'appli (internet requis)</button>
    <button class="btn" id="bc">Fermer</button>
-  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 14</p>`;
+  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 15</p>`;
  const close=()=>bg.classList.remove('show');
  $('#bx').onclick=()=>{close();doExport(false)};
  if(canShare)$('#bs').onclick=()=>{close();doExport(true)};
