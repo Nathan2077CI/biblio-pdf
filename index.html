@@ -16,7 +16,7 @@
 body{margin:0;font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
 button{font:inherit;color:inherit;cursor:pointer}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 12px 6px;border-bottom:1px solid var(--bd)}
-h1{font-size:18px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:18px;margin:0 0 4px;display:flex;justify-content:space-between;align-items:center}
 h1 small{font-weight:400;color:var(--mut);font-size:13px}
 .search{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:16px}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0;scrollbar-width:none}
@@ -72,7 +72,7 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
 </head>
 <body>
 <header>
-  <h1>📚 Ma bibliothèque <small id="count"></small></h1>
+  <h1><span>📚 Ma bibliothèque <small id="count"></small></span><button class="ib" id="menu" aria-label="Sauvegarde">💾<span id="dot" hidden style="color:var(--red);font-size:14px">●</span></button></h1>
   <input id="q" class="search" type="search" placeholder="Chercher un mot, un titre, une notion…" autocomplete="off">
   <div class="chips" id="chips"></div>
   <div class="bar"><span id="res"></span>
@@ -80,6 +80,7 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
   </div>
 </header>
 <main id="list"></main>
+<input type="file" id="bfile" hidden>
 <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
 <button class="fab" id="add">＋ Ajouter des PDF</button>
 <div class="prog" id="prog" hidden><span id="progt"></span><i><s id="progb" style="width:0"></s></i></div>
@@ -201,6 +202,7 @@ function hl(txt,words){let h=esc(txt);for(const w of words){if(w.length<2)contin
 
 /* ---------- affichage ---------- */
 function render(){
+ if(typeof dotUpdate==='function')dotUpdate();
  $('#count').textContent=docs.size?docs.size+' document'+(docs.size>1?'s':''):'';
  // chips
  const cnt={};for(const d of docs.values())for(const t of d.tags)cnt[t]=(cnt[t]||0)+1;
@@ -324,6 +326,79 @@ function closeViewer(){if(!V)return;V.obs&&V.obs.disconnect();V.pdf.destroy();V=
 $('#vback').onclick=()=>{if(location.hash==='#lecteur')history.back();else closeViewer()};
 window.addEventListener('hashchange',()=>{if(location.hash!=='#lecteur')closeViewer()});
 
+
+/* ---------- sauvegarde / restauration ---------- */
+const MAGIC=new TextEncoder().encode('BIBLIOPDF1\n');
+const lastBk=()=>{try{return +localStorage.getItem('lastBackup')||0}catch(e){return 0}};
+function dotUpdate(){const t=lastBk();$('#dot').hidden=!(docs.size&&(Date.now()-t>14*864e5))}
+async function buildBackup(){
+ const metas=[],parts=[];let off=0;
+ for(const d of docs.values()){
+  const f=await S.getFile(d.id);if(!f)continue;
+  const m={...d};delete m._all;m.offset=off;m.length=f.size;metas.push(m);parts.push(f);off+=f.size;
+ }
+ const head=new TextEncoder().encode(JSON.stringify({v:1,date:Date.now(),docs:metas}));
+ const len=new Uint8Array(4);new DataView(len.buffer).setUint32(0,head.length);
+ return new Blob([MAGIC,len,head,...parts],{type:'application/octet-stream'});
+}
+const bkName=()=>'biblio-pdf-'+new Date().toISOString().slice(0,10)+'.biblio';
+async function doExport(share){
+ if(!docs.size){toast('Rien à sauvegarder');return}
+ toast('Préparation de la sauvegarde…');
+ try{
+  const blob=await buildBackup();const file=new File([blob],bkName(),{type:'application/octet-stream'});
+  if(share){await navigator.share({files:[file],title:'Sauvegarde Biblio PDF'})}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=bkName();document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+  try{localStorage.setItem('lastBackup',Date.now())}catch(e){}
+  dotUpdate();toast(share?'Sauvegarde partagée':'Sauvegarde enregistrée dans Téléchargements');
+ }catch(e){if(e&&e.name!=='AbortError')toast('Échec de la sauvegarde')}
+}
+async function importBackup(file){
+ try{
+  const ml=MAGIC.length;const first=new Uint8Array(await file.slice(0,ml+4).arrayBuffer());
+  if(first.length<ml+4||MAGIC.some((b,i)=>first[i]!==b)){toast('Ce fichier n\'est pas une sauvegarde de la bibliothèque');return}
+  const hl=new DataView(first.buffer).getUint32(ml);
+  if(hl>50*1048576||ml+4+hl>file.size){toast('Sauvegarde abîmée');return}
+  const head=JSON.parse(new TextDecoder().decode(await file.slice(ml+4,ml+4+hl).arrayBuffer()));
+  if(!head||head.v!==1||!Array.isArray(head.docs)){toast('Sauvegarde non reconnue');return}
+  const base=ml+4+hl;let added=0,skip=0;
+  for(const m of head.docs){
+   if(!m||typeof m.id!=='string'||!Number.isFinite(m.offset)||!Number.isFinite(m.length)||base+m.offset+m.length>file.size)continue;
+   if(docs.has(m.id)||[...docs.values()].some(x=>x.fileName===m.fileName&&x.size===m.size)){skip++;continue}
+   const d={id:m.id,name:String(m.name||'Sans titre'),fileName:String(m.fileName||m.name||''),size:m.length,
+    tags:Array.isArray(m.tags)?m.tags.map(String):[],fav:!!m.fav,added:+m.added||Date.now(),
+    pages:Number.isFinite(m.pages)?m.pages:null,pagesText:Array.isArray(m.pagesText)?m.pagesText.map(String):null,hasText:!!m.hasText,error:!!m.error};
+   await S.putFile(d.id,file.slice(base+m.offset,base+m.offset+m.length,'application/pdf'));
+   await S.put(d);docs.set(d.id,d);if(d.pages==null&&!d.error){queue.push(d.id);idxTotal++}
+   added++;
+  }
+  render();dotUpdate();toast(added+' document(s) restauré(s)'+(skip?', '+skip+' déjà présent(s)':''));
+  if(queue.length)runIndex();
+ }catch(e){toast('Impossible de lire cette sauvegarde')}
+}
+function backupSheet(){
+ const bg=$('#sbg'),sh=$('#sheet'),t=lastBk();
+ const canShare=!!(navigator.canShare&&navigator.canShare({files:[new File([''],'a.biblio',{type:'application/octet-stream'})]}));
+ const total=[...docs.values()].reduce((s,d)=>s+d.size,0);
+ sh.innerHTML=`<h2>Sauvegarde</h2>
+  <p class="meta" style="font-size:14px">${docs.size} document(s), ${fmtSize(total)}.<br>Dernière sauvegarde : <b>${t?fmtDate(t):'jamais'}</b></p>
+  <p style="font-size:14px;margin:10px 0">Tes documents sont enregistrés uniquement dans ce navigateur. Fais une sauvegarde régulièrement, puis garde le fichier ailleurs (Google Drive, ordinateur…).</p>
+  <div class="acts" style="flex-direction:column;align-items:stretch">
+   <button class="btn p" id="bx">Enregistrer une sauvegarde</button>
+   ${canShare?'<button class="btn" id="bs">Envoyer vers Drive, WhatsApp…</button>':''}
+   <button class="btn" id="bi">Restaurer depuis un fichier</button>
+   <button class="btn" id="bc">Fermer</button>
+  </div>`;
+ const close=()=>bg.classList.remove('show');
+ $('#bx').onclick=()=>{close();doExport(false)};
+ if(canShare)$('#bs').onclick=()=>{close();doExport(true)};
+ $('#bi').onclick=()=>{close();$('#bfile').click()};
+ $('#bc').onclick=close;bg.onclick=e=>{if(e.target===bg)close()};
+ bg.classList.add('show');
+}
+$('#menu').onclick=backupSheet;
+$('#bfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importBackup(f)};
+
 /* ---------- hors-ligne ---------- */
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
@@ -334,7 +409,7 @@ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catc
  if(!idb){persist=false;toast('Stockage indisponible : les documents ne seront pas conservés');}
  try{for(const d of await S.all()){docs.set(d.id,d);if(d.pages==null&&!d.error){queue.push(d.id);idxTotal++}}}catch(e){}
  if(location.hash==='#lecteur')history.replaceState(null,'',location.pathname+location.search);
- render();if(queue.length)runIndex();
+ render();dotUpdate();if(queue.length)runIndex();
 })();
 </script>
 </body>
