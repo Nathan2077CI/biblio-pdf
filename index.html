@@ -75,6 +75,10 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
 .page.bm::after{content:'🔖';position:absolute;top:-4px;right:10px;font-size:26px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45));pointer-events:none}
 .bmr{display:flex;align-items:center;border-top:1px solid var(--bd)}
 .bmg{flex:1;text-align:left;border:0;background:none;padding:9px 2px;font-size:15px;word-break:break-word;color:var(--tx)}
+.dr{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--bd)}
+.dr input{margin-top:4px;width:20px;height:20px;accent-color:var(--ac);flex:none}
+.dr .nm{font-weight:600;word-break:break-word;font-size:15px}
+.dr small{display:block;color:var(--mut);font-size:12.5px;word-break:break-word;margin-top:2px}
 .bml{font-size:13px;margin-top:5px;color:var(--ac);word-break:break-word}
 .pgb{border:1px solid var(--bd);background:var(--ac2);color:var(--ac);font-weight:700;font-size:14px;border-radius:99px;padding:7px 12px;white-space:nowrap}
 .vb{padding:8px 14px;background:var(--card);border-top:1px solid var(--bd)}
@@ -134,6 +138,11 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
   </div>
   <div id="vscroll"><div id="pages"></div></div>
   <div class="vb"><input type="range" id="vslide" min="1" max="1" value="1" aria-label="Défiler les pages"></div>
+</div>
+
+<div class="ov" id="dupov" style="z-index:22">
+  <div class="vh"><button class="ib" id="dback" aria-label="Retour">←</button><div class="t">Doublons</div></div>
+  <div id="dupbody" style="flex:1;overflow:auto;padding:12px 12px 40px"></div>
 </div>
 
 <div class="sheet-bg" id="sbg"><div class="sheet" id="sheet"></div></div>
@@ -632,6 +641,106 @@ function bmSheet(page){
 }
 $('#vbm').onclick=()=>{if(V)bmSheet(V.cur)};
 
+
+/* ---------- doublons ---------- */
+let DUP=null;
+async function hashDoc(d){
+ if(d.hash)return d.hash;
+ const b=await S.getFile(d.id);if(!b)return null;
+ const dg=await crypto.subtle.digest('SHA-256',await b.arrayBuffer());
+ d.hash=[...new Uint8Array(dg)].map(x=>x.toString(16).padStart(2,'0')).join('');
+ await S.put(d).catch(()=>{});return d.hash;
+}
+const nameKey=d=>norm(d.name).replace(/\(\s*\d+\s*\)|\bcopie\b|\bcopy\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
+const metaScore=d=>d.tags.length+2*(d.bookmarks||[]).length+(d.fav?3:0)+(d.lastPage>1?1:0)+(d.pagesText&&d.pagesText.length?1:0)+(d.ocr?1:0);
+async function scanDups(){
+ const bySize=new Map();for(const d of docs.values()){(bySize.get(d.size)||bySize.set(d.size,[]).get(d.size)).push(d)}
+ const cand=[...bySize.values()].filter(g=>g.length>1);const total=cand.reduce((s,g)=>s+g.length,0);let n=0;
+ const byHash=new Map();
+ for(const g of cand)for(const d of g){
+  dupMsg('Analyse du contenu… '+(++n)+' / '+total);
+  try{const hs=await hashDoc(d);if(hs)(byHash.get(hs)||byHash.set(hs,[]).get(hs)).push(d)}catch(e){}
+ }
+ const exact=[...byHash.values()].filter(g=>g.length>1).map(g=>{
+  const best=g.slice().sort((a,b)=>metaScore(b)-metaScore(a)||a.added-b.added)[0];return {ids:g.map(d=>d.id),keep:best.id};
+ });
+ const inExact=new Set(exact.flatMap(g=>g.ids));
+ const keyOf=new Map();exact.forEach((g,i)=>g.ids.forEach(id=>keyOf.set(id,'e'+i)));
+ const byName=new Map();for(const d of docs.values()){const k=nameKey(d);if(k.length<6)continue;(byName.get(k)||byName.set(k,[]).get(k)).push(d)}
+ const similar=[...byName.values()].filter(g=>g.length>1&&new Set(g.map(d=>keyOf.get(d.id)||d.id)).size>1).map(g=>({ids:g.map(d=>d.id)}));
+ return {exact,similar};
+}
+function dupMsg(t){const e=$('#dupmsg');if(e)e.textContent=t}
+async function dupScreen(){
+ const ov=$('#dupov'),body=$('#dupbody');ov.classList.add('show');
+ body.innerHTML='<p id="dupmsg" class="meta" style="font-size:15px">Analyse en cours…</p>';
+ DUP=await scanDups();drawDup();
+}
+async function mergeInto(keep,others){
+ for(const o of others){
+  keep.tags=[...new Set([...keep.tags,...o.tags])];keep.fav=keep.fav||o.fav;
+  const bm=new Map((keep.bookmarks||[]).map(b=>[b.page,b]));for(const b of (o.bookmarks||[]))if(!bm.has(b.page))bm.set(b.page,b);
+  keep.bookmarks=[...bm.values()].sort((a,b)=>a.page-b.page);
+  keep.lastPage=Math.max(keep.lastPage||0,o.lastPage||0);keep.lastOpen=Math.max(keep.lastOpen||0,o.lastOpen||0);
+  if(!(keep.pagesText&&keep.pagesText.length)&&o.pagesText&&o.pagesText.length){keep.pagesText=o.pagesText;keep.pages=o.pages;keep.hasText=o.hasText;keep._all=null}
+  await S.del(o.id);docs.delete(o.id);
+ }
+ await S.put(keep).catch(()=>{});
+}
+async function cleanGroup(g){
+ const keep=docs.get(g.keep);if(!keep)return 0;const others=g.ids.filter(id=>id!==g.keep).map(id=>docs.get(id)).filter(Boolean);
+ const freed=others.reduce((s,d)=>s+d.size,0);await mergeInto(keep,others);return freed;
+}
+function drawDup(){
+ const body=$('#dupbody');if(!DUP)return;
+ DUP.exact=DUP.exact.filter(g=>g.ids.filter(id=>docs.has(id)).length>1).map(g=>({ids:g.ids.filter(id=>docs.has(id)),keep:docs.has(g.keep)?g.keep:g.ids.find(id=>docs.has(id))}));
+ DUP.similar=DUP.similar.map(g=>({ids:g.ids.filter(id=>docs.has(id))})).filter(g=>g.ids.length>1);
+ const freed=DUP.exact.reduce((s,g)=>s+g.ids.filter(id=>id!==g.keep).reduce((t,id)=>t+docs.get(id).size,0),0);
+ const row=(d,radio,gi,del)=>`<div class="dr">${radio?`<input type="radio" name="g${gi}" value="${d.id}" ${radio==='on'?'checked':''}>`:''}<div style="flex:1;min-width:0"><div class="nm">${esc(d.name)}</div>
+   <small>${esc((d.path&&d.path!==d.fileName)?d.path.replace(/\/[^/]*$/,''):'')}</small>
+   <small>${d.pages?d.pages+' p. · ':''}${fmtSize(d.size)} · ajouté le ${fmtDate(d.added)}${d.fav?' · ★':''}${(d.bookmarks||[]).length?' · 🔖 '+d.bookmarks.length:''}${d.lastPage>1?' · lu p. '+d.lastPage:''}</small>
+   ${d.tags.length?`<div class="tags">${d.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:'<small>Aucune étiquette</small>'}</div>
+   ${del?`<button class="btn d" data-del="${d.id}" style="padding:8px 10px;font-size:13px">Supprimer</button>`:''}</div>`;
+ let h=`<p style="font-size:15px;margin:0 0 6px">${DUP.exact.length?`<b>${DUP.exact.length} groupe${DUP.exact.length>1?'s':''} de fichiers identiques</b> : tu peux libérer <b>${fmtSize(freed)}</b>.`:'<b>Aucun fichier strictement identique.</b>'}</p>`;
+ if(DUP.exact.length)h+=`<button class="btn d" id="dall" style="width:100%;margin:6px 0 12px">Tout nettoyer (garder le mieux renseigné)</button>
+  <p class="meta" style="font-size:12.5px;margin:0 0 10px">Les fichiers identiques ont exactement le même contenu. Les étiquettes, favoris et marque-pages des copies supprimées sont ajoutés à l'exemplaire conservé.</p>`;
+ DUP.exact.forEach((g,i)=>{
+  const ds=g.ids.map(id=>docs.get(id)),each=fmtSize(ds[0].size),lose=fmtSize(ds[0].size*(ds.length-1));
+  h+=`<div class="card" style="display:block"><div style="font-size:14px"><b>${ds.length} exemplaires identiques</b> · ${each} chacun</div><div class="meta" style="font-size:12.5px">Coche celui à garder.</div>
+   ${ds.map(d=>row(d,d.id===g.keep?'on':'off',i,false)).join('')}
+   <button class="btn d" data-gi="${i}" style="width:100%;margin-top:8px">Supprimer les ${ds.length-1} autre${ds.length>2?'s':''} (−${lose})</button></div>`;
+ });
+ if(DUP.similar.length){
+  h+=`<h3 style="margin:18px 0 6px;font-size:16px">Noms très proches, contenus différents</h3><p class="meta" style="font-size:12.5px;margin:0 0 10px">Ce peut être deux versions d'un même cours. Vérifie avant de supprimer.</p>`;
+  DUP.similar.forEach(g=>{h+=`<div class="card" style="display:block">${g.ids.map(id=>row(docs.get(id),null,0,true)).join('')}</div>`});
+ }
+ if(!DUP.exact.length&&!DUP.similar.length)h+='<div class="empty"><b>Bibliothèque propre</b>Aucun doublon détecté.</div>';
+ body.innerHTML=h;
+}
+$('#dupbody').addEventListener('change',e=>{
+ const r=e.target.closest('input[type=radio]');if(!r||!DUP)return;const gi=+r.name.slice(1);if(DUP.exact[gi])DUP.exact[gi].keep=r.value;
+});
+$('#dupbody').addEventListener('click',async e=>{
+ if(!DUP)return;
+ const gi=e.target.closest('[data-gi]');
+ if(gi){const g=DUP.exact[+gi.dataset.gi];if(!g)return;
+  if(gi.dataset.arm!=='1'){gi.dataset.arm='1';gi.textContent='Confirmer la suppression';gi.classList.add('arm');return}
+  const f=await cleanGroup(g);render();drawDup();toast(fmtSize(f)+' libérés');return}
+ const dl=e.target.closest('[data-del]');
+ if(dl){if(dl.dataset.arm!=='1'){dl.dataset.arm='1';dl.textContent='Confirmer';dl.classList.add('arm');return}
+  await S.del(dl.dataset.del);docs.delete(dl.dataset.del);render();drawDup();toast('Document supprimé');return}
+ if(e.target.closest('#dall')){
+  const bg=$('#sbg'),sh=$('#sheet');const n=DUP.exact.reduce((s,g)=>s+g.ids.length-1,0);
+  const freed=DUP.exact.reduce((s,g)=>s+g.ids.filter(id=>id!==g.keep).reduce((t,id)=>t+docs.get(id).size,0),0);
+  sh.innerHTML=`<h2>Supprimer ${n} copie${n>1?'s':''} identique${n>1?'s':''} ?</h2><p style="font-size:14px">Pour chaque groupe, l'exemplaire que tu as coché est conservé (par défaut, le mieux renseigné). Espace libéré : <b>${fmtSize(freed)}</b>. Action définitive : pense à faire une sauvegarde avant si tu hésites.</p>
+   <div class="acts"><span class="sp"></span><button class="btn" id="cn">Annuler</button><button class="btn d arm" id="ok">Supprimer</button></div>`;
+  const close=()=>bg.classList.remove('show');$('#cn').onclick=close;bg.onclick=ev=>{if(ev.target===bg)close()};
+  $('#ok').onclick=async()=>{close();let f=0;for(const g of DUP.exact.slice())f+=await cleanGroup(g);render();drawDup();toast(n+' copies supprimées, '+fmtSize(f)+' libérés')};
+  bg.classList.add('show');
+ }
+});
+$('#dback').onclick=()=>{$('#dupov').classList.remove('show');DUP=null};
+
 /* ---------- partage / extraction de pages ---------- */
 function parseRanges(s,n){
  const set=new Set();const parts=s.split(/[,;\s]+/).filter(Boolean);if(!parts.length)return null;
@@ -881,14 +990,16 @@ function backupSheet(){
    <button class="btn p" id="bx">Enregistrer une sauvegarde</button>
    ${canShare?'<button class="btn" id="bs">Envoyer vers Drive, WhatsApp…</button>':''}
    <button class="btn" id="bi">Restaurer depuis un fichier</button>
+   <button class="btn" id="bdup">Rechercher les doublons</button>
    <button class="btn" id="ba">Étiqueter automatiquement les documents sans étiquette</button>
    <button class="btn" id="bu">Mettre à jour l'appli (internet requis)</button>
    <button class="btn" id="bc">Fermer</button>
-  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 13</p>`;
+  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 14</p>`;
  const close=()=>bg.classList.remove('show');
  $('#bx').onclick=()=>{close();doExport(false)};
  if(canShare)$('#bs').onclick=()=>{close();doExport(true)};
  $('#bi').onclick=()=>{close();$('#bfile').click()};
+ $('#bdup').onclick=()=>{close();dupScreen()};
  $('#ba').onclick=async()=>{close();let n=0;for(const d of docs.values()){if(d.tags.length)continue;const t=autoTags(d.path||d.fileName||d.name);if(t.length){d.tags=t;await S.put(d);n++}}render();toast(n+' document'+(n>1?'s':'')+' étiqueté'+(n>1?'s':'')+' automatiquement')};
  $('#bu').onclick=async()=>{
   if(!navigator.onLine){toast('Connecte-toi à internet d\'abord');return}
