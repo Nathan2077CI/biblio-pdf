@@ -104,7 +104,7 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
 <input type="file" id="dfile" webkitdirectory multiple hidden>
 <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
 <button class="fab" id="add">＋ Ajouter des PDF</button>
-<div class="selbar" id="selbar" hidden><button class="btn p" id="seltag">Étiqueter</button><button class="btn d" id="seldel">Supprimer</button></div>
+<div class="selbar" id="selbar" hidden><button class="btn p" id="seltag">Étiqueter</button><button class="btn" id="selshare">Partager</button><button class="btn d" id="seldel">Supprimer</button></div>
 <div class="prog" id="oprog" hidden style="bottom:84px"><span id="oprogt"></span><i><s id="oprogb" style="width:0"></s></i><button class="btn" id="ocancel" style="margin-top:8px;padding:6px 12px;font-size:14px">Arrêter</button></div>
 <div class="prog" id="iprog" hidden style="bottom:268px"><span id="iprogt"></span><i><s id="iprogb" style="width:0"></s></i></div>
 <div class="prog" id="prog" hidden style="bottom:176px"><span id="progt"></span><i><s id="progb" style="width:0"></s></i></div>
@@ -122,6 +122,7 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
     <div class="row"><input type="number" id="vgo" inputmode="numeric" min="1" placeholder="Aller à la page n°"><button class="btn" id="vgob">Aller</button></div>
     <div class="row" style="margin-top:6px"><input type="search" id="vsearch" placeholder="Chercher dans ce document" autocomplete="off"><button class="ib" id="vprev" aria-label="Page précédente trouvée">▲</button><button class="ib" id="vnext" aria-label="Page suivante trouvée">▼</button></div>
     <div class="meta" id="vcnt" style="font-size:13px;margin-top:4px"></div>
+    <button class="btn" id="vshare" style="width:100%;margin-top:8px">📤 Partager des pages de ce document…</button>
   </div>
   <div id="vscroll"><div id="pages"></div></div>
   <div class="vb"><input type="range" id="vslide" min="1" max="1" value="1" aria-label="Défiler les pages"></div>
@@ -132,6 +133,7 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/ocr/tesseract.min.js"></script>
 <script src="vendor/fflate.js"></script>
+<script src="vendor/pdf-lib.min.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -400,10 +402,12 @@ function editSheet(d){
    ${CATS.filter(c=>c.k!=='autres').map(c=>grp(c,c.items)).join('')}
    ${grp(CATS[3],custom)}
    <div class="row" style="margin-top:8px"><input type="text" id="nt" placeholder="Autre étiquette (ex. : nom d'un élève)" style="flex:1"><button class="btn" id="ntb">Ajouter</button></div>
+   <div class="acts" style="margin-top:14px"><button class="btn" id="esh" style="width:100%">📤 Partager ou extraire des pages…</button></div>
    <div class="acts"><button class="btn d ${armed?'arm':''}" id="del">${armed?'Confirmer la suppression':'Supprimer'}</button><span class="sp"></span><button class="btn" id="cn">Annuler</button><button class="btn p" id="ok">Enregistrer</button></div>`;
   sh.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{keep();const t=b.dataset.t;tags=tags.includes(t)?tags.filter(x=>x!==t):[...tags,t];draw()});
   const addCustom=()=>{const v=$('#nt').value.trim();if(v){keep();if(!tags.includes(v))tags.push(v);draw()}};
   $('#ntb').onclick=addCustom;$('#nt').onkeydown=e=>{if(e.key==='Enter')addCustom()};
+  $('#esh').onclick=()=>{close();shareSheet(d)};
   $('#cn').onclick=close;
   $('#ok').onclick=async()=>{keep();d.name=name||d.name;d.tags=tags;await S.put(d);close();render()};
   $('#del').onclick=async()=>{if(!armed){keep();armed=true;draw();return}await S.del(d.id);docs.delete(d.id);close();render();toast('Document supprimé')};
@@ -585,6 +589,91 @@ function filterSheet(){
 }
 $('#fbtn').onclick=filterSheet;
 
+
+/* ---------- partage / extraction de pages ---------- */
+function parseRanges(s,n){
+ const set=new Set();const parts=s.split(/[,;\s]+/).filter(Boolean);if(!parts.length)return null;
+ for(const p of parts){
+  const m=p.match(/^(\d+)(?:[-–](\d*))?$/);if(!m)return null;
+  const a=+m[1],b=m[2]===undefined?a:(m[2]===''?n:+m[2]);
+  if(a<1||b<a||b>n)return null;for(let i=a;i<=b;i++)set.add(i);
+ }
+ return [...set].sort((x,y)=>x-y);
+}
+function rangeLabel(list){
+ const out=[];let a=list[0],b=a;
+ for(let i=1;i<=list.length;i++){if(list[i]===b+1){b=list[i];continue}out.push(a===b?''+a:a+'-'+b);a=list[i];b=a}
+ return out.join(',');
+}
+const safeName=s=>s.replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'document';
+async function extractPages(d,spec){
+ const buf=await (await S.getFile(d.id)).arrayBuffer();
+ const src=await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true,updateMetadata:false});
+ const n=src.getPageCount();const list=parseRanges(spec,n);
+ if(!list)return {err:'Écris par exemple « 12-15, 20 » (ce document a '+n+' pages).'};
+ const out=await PDFLib.PDFDocument.create();
+ for(const pg of await out.copyPages(src,list.map(x=>x-1)))out.addPage(pg);
+ const bytes=await out.save();
+ return {blob:new Blob([bytes],{type:'application/pdf'}),label:rangeLabel(list),count:list.length};
+}
+function saveFile(file){
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+async function sendFiles(files){
+ try{
+  if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files});return true}
+ }catch(e){if(e&&e.name==='AbortError')return true}
+ files.forEach(saveFile);toast('Partage non disponible ici : enregistré dans Téléchargements');return false;
+}
+function shareSheet(d,pre){
+ const bg=$('#sbg'),sh=$('#sheet');let mode=pre?'pages':'all',ready=null,busy=false;
+ const close=()=>bg.classList.remove('show');
+ const draw=()=>{
+  sh.innerHTML=`<h2>Partager un document</h2>
+   <p class="meta" style="font-size:13.5px;margin:0 0 10px;word-break:break-word">${esc(d.name)}${d.pages?' · '+d.pages+' pages':''}</p>
+   <div class="row" style="gap:6px"><button class="chip ${mode==='all'?'on':''}" data-m="all">Tout le document</button><button class="chip ${mode==='pages'?'on':''}" data-m="pages">Certaines pages</button></div>
+   ${mode==='pages'?`<label>Pages à envoyer</label><input type="text" id="spg" placeholder="Ex. : 12-15, 20" value="${esc(pre||'')}" autocomplete="off"><p class="meta" style="font-size:12.5px;margin:4px 0 0">« 12-15 » = pages 12 à 15. « 20- » = de la page 20 à la fin. Sépare les choix par des virgules.</p>`:`<p class="meta" style="font-size:13px;margin:10px 0 0">Taille : ${fmtSize(d.size)}</p>`}
+   <div class="meta" id="smsg" style="font-size:14px;margin-top:10px;color:var(--tx)"></div>
+   <div class="acts" id="sact"></div>`;
+  sh.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{if(busy)return;mode=b.dataset.m;ready=null;pre=$('#spg')?$('#spg').value:pre;draw()});
+  if($('#spg'))$('#spg').oninput=()=>{pre=$('#spg').value;ready=null;acts()};
+  acts();
+ };
+ const acts=()=>{
+  const a=$('#sact');
+  if(ready){$('#smsg').textContent='Prêt : '+ready.name+' ('+fmtSize(ready.size)+')';
+   a.innerHTML=`<button class="btn p" id="ssend" style="flex:1">Envoyer…</button><button class="btn" id="ssave">Enregistrer</button><button class="btn" id="cn">Fermer</button>`;
+   $('#ssend').onclick=()=>sendFiles([ready]);$('#ssave').onclick=()=>{saveFile(ready);toast('Enregistré dans Téléchargements')};
+  }else{
+   a.innerHTML=`<span class="sp"></span><button class="btn" id="cn">Annuler</button><button class="btn p" id="sprep">Préparer</button>`;
+   $('#sprep').onclick=prepare;
+  }
+  $('#cn').onclick=close;
+ };
+ const prepare=async()=>{
+  if(busy)return;const msg=$('#smsg');
+  try{
+   if(mode==='all'){
+    const b=await S.getFile(d.id);ready=new File([b],safeName(d.name)+'.pdf',{type:'application/pdf'});acts();return;
+   }
+   const spec=($('#spg').value||'').trim();if(!spec){msg.textContent='Indique les pages à envoyer.';return}
+   busy=true;msg.textContent='Extraction des pages…';$('#sprep').disabled=true;
+   const r=await extractPages(d,spec);busy=false;
+   if(r.err){msg.textContent=r.err;$('#sprep').disabled=false;return}
+   ready=new File([r.blob],safeName(d.name)+' (p.'+r.label+').pdf',{type:'application/pdf'});acts();
+  }catch(e){busy=false;msg.textContent='Impossible de préparer ce fichier (PDF protégé ou trop lourd ?).';const b=$('#sprep');if(b)b.disabled=false}
+ };
+ bg.onclick=e=>{if(e.target===bg)close()};
+ draw();bg.classList.add('show');
+}
+$('#vshare').onclick=()=>{if(V)shareSheet(V.d,String(V.cur))};
+$('#selshare').onclick=async()=>{
+ const files=[];for(const id of sel){const d=docs.get(id);const b=d&&await S.getFile(id);if(b)files.push(new File([b],safeName(d.name)+'.pdf',{type:'application/pdf'}))}
+ if(!files.length)return;
+ if(files.length>1&&!(navigator.canShare&&navigator.canShare({files}))){toast('Ce téléphone ne permet pas d\'envoyer plusieurs fichiers d\'un coup');return}
+ await sendFiles(files);
+};
+
 /* ---------- sélection multiple ---------- */
 let selMode=false;const sel=new Set();
 function setSel(on){selMode=on;sel.clear();render()}
@@ -752,7 +841,7 @@ function backupSheet(){
    <button class="btn" id="ba">Étiqueter automatiquement les documents sans étiquette</button>
    <button class="btn" id="bu">Mettre à jour l'appli (internet requis)</button>
    <button class="btn" id="bc">Fermer</button>
-  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 11</p>`;
+  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 12</p>`;
  const close=()=>bg.classList.remove('show');
  $('#bx').onclick=()=>{close();doExport(false)};
  if(canShare)$('#bs').onclick=()=>{close();doExport(true)};
