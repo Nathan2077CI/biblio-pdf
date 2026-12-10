@@ -68,7 +68,7 @@ body.vsea #q,body.vsea .bar,body.vsea #chips,body.vsea #res{display:none}
 .aib::after{content:'';position:absolute;right:0;bottom:1px;width:14px;height:14px;border-radius:50%;background:#31c48d;border:2px solid #fff}
 .aidel{position:fixed;left:50%;bottom:26px;z-index:8;width:62px;height:62px;margin-left:-31px;border-radius:50%;background:rgba(20,20,20,.75);color:#fff;display:grid;place-items:center;font-size:26px;opacity:0;transform:translateY(30px) scale(.8);transition:all .18s;pointer-events:none}
 .aidel.show{opacity:1;transform:none}.aidel.hot{background:#c2392b;transform:scale(1.25)}
-.aip{position:fixed;left:0;right:0;bottom:0;height:64vh;z-index:9;background:var(--bg);border-radius:22px 22px 0 0;box-shadow:0 -8px 28px rgba(0,0,0,.4);display:flex;flex-direction:column;animation:su .24s cubic-bezier(.2,.9,.3,1)}
+.aip{position:fixed;left:0;right:0;bottom:0;height:93%;max-height:93%;z-index:9;background:var(--bg);border-radius:22px 22px 0 0;box-shadow:0 -8px 28px rgba(0,0,0,.4);display:flex;flex-direction:column;animation:su .24s cubic-bezier(.2,.9,.3,1)}
 .aih{display:flex;align-items:center;gap:8px;padding:10px 8px 10px 12px;background:var(--gr);color:var(--ong);border-radius:22px 22px 0 0}
 .aih img{width:38px;height:38px;border-radius:50%;flex:none}
 .aih .tt{flex:1;min-width:0;line-height:1.2}.aih .tt b{display:block;font-size:16px}.aih .tt span{display:block;font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1475,7 +1475,7 @@ function aiOnClose(){$('#aip').hidden=true;$('#aib').hidden=true;AI.gone=false;i
 function aiOpen(){
  if(!V)return;
  if(!aiGet('aiKey','')){aiSettings(true);return}
- AI.gone=false;$('#aip').hidden=false;$('#aib').hidden=true;aiHead();aiDrawAll();
+ AI.gone=false;$('#aip').hidden=false;$('#aib').hidden=true;aiHead();aiDrawAll();if(window.visualViewport)visualViewport.dispatchEvent(new Event('resize'));
 }
 function aiClose(){$('#aip').hidden=true;if(AI.ctl)AI.ctl.abort();aiShowBubble()}
 function aiSettings(first){
@@ -1557,7 +1557,7 @@ $('#aiq').oninput=e=>{const t=e.target;t.style.height='auto';t.style.height=Math
 $('#aip').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>aiAsk(b.dataset.q));
 $('#ainb').onclick=()=>{AI.nb=!AI.nb;$('#ainb').textContent='Pages voisines : '+(AI.nb?'oui':'non');$('#ainb').classList.toggle('on',AI.nb)};
 window.addEventListener('resize',()=>{if(!$('#aib').hidden)aiShowBubble()});
-if(window.visualViewport){const f=()=>{const v=visualViewport;$('#aip').style.bottom=Math.max(0,innerHeight-v.height-v.offsetTop)+'px'};visualViewport.addEventListener('resize',f);visualViewport.addEventListener('scroll',f)}
+if(window.visualViewport){const f=()=>{const v=visualViewport,a=$('#aip');a.style.bottom=Math.max(0,innerHeight-v.height-v.offsetTop)+'px';a.style.height=Math.min(innerHeight*.93,v.height-6)+'px';a.style.maxHeight='none'};visualViewport.addEventListener('resize',f);visualViewport.addEventListener('scroll',f)}
 
 /* ---------- sauvegarde / restauration ---------- */
 const MAGIC=new TextEncoder().encode('BIBLIOPDF1\n');
@@ -1632,7 +1632,7 @@ function backupSheet(){
    <button class="btn" id="ba">Étiqueter automatiquement les documents sans étiquette</button>
    <button class="btn" id="bu">Mettre à jour l'appli (internet requis)</button>
    <button class="btn" id="bc">Fermer</button>
-  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 22</p>`;
+  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 23</p>`;
  const close=()=>bg.classList.remove('show');
  $('#bx').onclick=()=>{close();doExport(false)};
  if(canShare)$('#bs').onclick=()=>{close();doExport(true)};
