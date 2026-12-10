@@ -83,6 +83,13 @@ body.vsea #q,body.vsea .bar,body.vsea #chips,body.vsea #res{display:none}
 .aim .typ{display:flex;gap:5px;padding:13px 16px}.aim .typ i{width:8px;height:8px;border-radius:50%;background:var(--mut);animation:tp 1s infinite ease-in-out}.aim .typ i:nth-child(2){animation-delay:.15s}.aim .typ i:nth-child(3){animation-delay:.3s}
 @keyframes tp{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-5px);opacity:1}}
 .aim .katex{font-size:1.08em}.aim .kd{display:block;overflow-x:auto;overflow-y:hidden;margin:4px 0;text-align:center}.aim .kd .katex-display{margin:2px 0}
+.fig{align-self:stretch;max-width:100%!important;background:#fff;border-radius:16px;box-shadow:var(--sh);padding:8px 8px 6px;white-space:normal!important}
+.fig svg{display:block;width:100%;height:auto;max-height:50vh;background:#fff;color:#111}
+.fig .fb{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}.fig .fb button{border:1px solid #e5e7eb;background:#f8fafc;color:#1f2937;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600}
+.figph{align-self:flex-start;color:var(--mut);font-size:13px;padding:6px 12px}
+#figov{position:fixed;inset:0;z-index:40;background:#fff;display:none;flex-direction:column}#figov.show{display:flex}
+#figov .fh2{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--gr);color:var(--ong);font-weight:700}
+#figov .fbody{flex:1;overflow:auto;padding:10px;touch-action:pan-x pan-y pinch-zoom}#figov svg{width:100%;height:auto;background:#fff}
 .aic{display:flex;gap:6px;padding:4px 10px 6px;overflow-x:auto;scrollbar-width:none}.aic::-webkit-scrollbar{display:none}
 .aif{display:flex;gap:8px;align-items:flex-end;padding:6px 10px calc(10px + env(safe-area-inset-bottom));background:var(--bg)}
 .aif textarea{flex:1;resize:none;font:inherit;font-size:16px;padding:11px 16px;border-radius:24px;border:0;background:var(--card);color:var(--tx);max-height:96px;box-shadow:var(--sh);outline:none}
@@ -257,10 +264,11 @@ main{padding-top:14px}
   </div>
   <button class="aib" id="aib" aria-label="Assistant IA" hidden><img src="icons/icon-192.png" alt=""></button>
   <div class="aidel" id="aidel">✕</div>
+  <div id="figov"><div class="fh2"><span>Schéma</span><button class="ib" id="figx" style="color:var(--ong)" aria-label="Fermer">✕</button></div><div class="fbody" id="figb"></div></div>
   <div class="aip" id="aip" hidden>
    <div class="aih"><img src="icons/icon-192.png" alt=""><div class="tt"><b>Assistant</b><span id="aipg"></span></div><button class="ib" id="aiset" aria-label="Réglages">⚙</button><button class="ib" id="aiclr" aria-label="Effacer la discussion">🗑</button><button class="ib" id="aix" aria-label="Réduire">✕</button></div>
    <div class="aim" id="aim"></div>
-   <div class="aic"><button class="chip" data-q="Explique cette page simplement.">Explique cette page</button><button class="chip" data-q="Résume cette page en 5 points.">Résumé</button><button class="chip" data-q="Propose 3 exercices avec corrigé sur cette page.">Exercices</button><button class="chip" id="ainb">Pages voisines : non</button></div>
+   <div class="aic"><button class="chip" data-q="Explique cette page simplement.">Explique cette page</button><button class="chip" data-q="Résume cette page en 5 points.">Résumé</button><button class="chip" data-q="Fais un schéma clair de ce qui est expliqué sur cette page.">Schéma</button><button class="chip" data-q="Propose 3 exercices avec corrigé sur cette page.">Exercices</button><button class="chip" id="ainb">Pages voisines : non</button></div>
    <div class="aif"><textarea id="aiq" rows="1" placeholder="Message…"></textarea><button class="snd" id="aisend" aria-label="Envoyer">➤</button></div>
   </div>
   <div class="vl" id="vlbar" hidden><button class="vlb" id="vlb" aria-haspopup="true"></button><div class="vlm" id="vlm" hidden></div></div>
@@ -1420,7 +1428,25 @@ function aiHistory(){if(!V)return [];const all=aiLoad(),ids=aiGroup(V.d);let m=[
 function aiPush(m){const all=aiLoad(),id=V.d.id;all[id]=((all[id]||[]).concat(m)).slice(-40);aiSave(all)}
 function aiClearGroup(){const all=aiLoad();for(const id of aiGroup(V.d))delete all[id];aiSave(all)}
 /* affichage : texte + formules LaTeX (KaTeX) */
-function aiRender(el,t){
+const SVG_OK=new Set('svg g line rect circle ellipse path polygon polyline text tspan defs marker title desc lineargradient radialgradient stop clippath'.split(' '));
+function aiCleanSvg(src){
+ try{
+  if(!/xmlns=/.test(src))src=src.replace(/<svg/i,'<svg xmlns="http://www.w3.org/2000/svg"');
+  const doc=new DOMParser().parseFromString(src,'image/svg+xml');const root=doc.documentElement;
+  if(!root||root.nodeName.toLowerCase()!=='svg'||doc.querySelector('parsererror'))return null;
+  const walk=n=>{for(const c of [...n.children]){
+   if(!SVG_OK.has(c.nodeName.toLowerCase())){c.remove();continue}
+   for(const at of [...c.attributes]){const nm=at.name.toLowerCase(),v=at.value;
+    if(nm.startsWith('on')||nm==='style'&&/url\(|expression|javascript/i.test(v)||(nm==='href'||nm==='xlink:href')&&!v.startsWith('#')||/javascript:/i.test(v))c.removeAttribute(at.name)}
+   walk(c)}};
+  for(const at of [...root.attributes])if(at.name.toLowerCase().startsWith('on'))root.removeAttribute(at.name);
+  walk(root);
+  if(!root.getAttribute('viewBox')){const w=parseFloat(root.getAttribute('width')),h=parseFloat(root.getAttribute('height'));root.setAttribute('viewBox',w&&h?`0 0 ${w} ${h}`:'0 0 320 220')}
+  root.removeAttribute('width');root.removeAttribute('height');
+  return new XMLSerializer().serializeToString(root);
+ }catch(e){return null}
+}
+function aiRenderText(t){
  const re=/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$([^$\n]+?)\$/g;let h='',i=0,m,bold=false;
  const tg=()=>{bold=!bold;return bold?'<b>':'</b>'};
  const txt=x=>esc(x).replace(/^#{1,4}[ \t]*(.+)$/gm,'**$1**').replace(/^[ \t]*[-*][ \t]+/gm,'• ').split('**').map((q,k)=>(k?tg():'')+q).join('');
@@ -1432,7 +1458,29 @@ function aiRender(el,t){
   h+=txt(before);const f=m[1]??m[2]??m[3]??m[4];h+=disp?`<span class="kd">${kx(f,true)}</span>`:kx(f,false);i=re.lastIndex;prevDisp=disp;
  }
  let rest=t.slice(i);if(prevDisp)rest=rest.replace(/^\n+/,'');h+=txt(rest);if(bold)h+='</b>';
+ return h;
+}
+/* texte + formules + schémas (blocs ```svg) */
+function aiRender(el,t){
+ const parts=[];let i=0,m;const re=/```(?:svg|xml)?\s*(<svg[\s\S]*?<\/svg>)\s*```|(<svg[\s\S]*?<\/svg>)/gi;
+ while((m=re.exec(t))){parts.push({t:t.slice(i,m.index)});parts.push({svg:m[1]||m[2]});i=re.lastIndex}
+ let rest=t.slice(i),pend=false;
+ const o=rest.search(/```(?:svg|xml)?\s*<svg|<svg/i);if(o>=0){pend=true;parts.push({t:rest.slice(0,o)})}else parts.push({t:rest});
+ let h='';
+ for(const p of parts){
+  if(p.svg){const c=aiCleanSvg(p.svg);h+=c?`<div class="fig" data-fig>${c}<div class="fb"><button data-fa="zoom">⤢ Agrandir</button><button data-fa="share">📤 Partager</button></div></div>`:'<span class="meta">(schéma illisible)</span>'}
+  else h+=aiRenderText(p.t.replace(/```(?:svg|xml)?\s*$/,''));
+ }
+ if(pend)h+='<div class="figph">✏️ Dessin du schéma en cours…</div>';
  el.innerHTML=h;
+}
+async function figPng(svg){
+ const c=svg.cloneNode(true);c.setAttribute('xmlns','http://www.w3.org/2000/svg');
+ const vb=(c.getAttribute('viewBox')||'0 0 320 220').split(/[ ,]+/).map(Number),w=vb[2]*3,h=vb[3]*3;c.setAttribute('width',w);c.setAttribute('height',h);
+ const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(c)],{type:'image/svg+xml'}));
+ const img=new Image();await new Promise((ok,ko)=>{img.onload=ok;img.onerror=ko;img.src=url});
+ const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);URL.revokeObjectURL(url);
+ return await new Promise(r=>cv.toBlob(r,'image/png'));
 }
 async function aiPageText(n){
  if(!V||n<1||n>V.pdf.numPages)return '';
@@ -1503,13 +1551,13 @@ async function aiAsk(text){
  let ctx='';const pages=AI.nb?[n-1,n,n+1]:[n];
  for(const k of pages){const t=await aiPageText(k);if(t)ctx+=`--- Page ${k} ---\n${t.slice(0,6000)}\n`}
  const links=liveLinks(d).map(x=>`« ${x.name} »${typeTag(x)?' ('+typeTag(x)+')':''}`);
- const sys=`Tu es l'assistant d'un professeur à domicile en Côte d'Ivoire (programme ivoirien, collège et lycée).\nRÈGLES : réponds en français, de façon PRÉCISE et CONCISE : va droit au but, quelques lignes, pas d'introduction ni de conclusion inutile, résolution en étapes courtes numérotées seulement si nécessaire. Écris TOUTES les formules mathématiques et chimiques en LaTeX : $...$ pour une formule dans une phrase, $$...$$ pour une formule seule sur sa ligne. N'utilise aucune autre notation mathématique. Appuie-toi sur la page ci-dessous ; si la réponse n'y est pas, dis-le en une phrase puis réponds avec tes connaissances.\nContexte : document « ${d.name} », page ${n} sur ${total}.`+(links.length?` Documents liés (même discussion partagée) : ${links.join(', ')}.`:'')+` Les questions de l'historique sont préfixées par le document et la page où elles ont été posées.\n`+(ctx?`Contenu de la page affichée :\n${ctx}`:'Le texte de cette page est illisible (scan ou image) : dis-le si la question en dépend.');
+ const sys=`Tu es l'assistant d'un professeur à domicile en Côte d'Ivoire (programme ivoirien, collège et lycée).\nRÈGLES : réponds en français, de façon PRÉCISE et CONCISE : va droit au but, quelques lignes, pas d'introduction ni de conclusion inutile, résolution en étapes courtes numérotées seulement si nécessaire. Écris TOUTES les formules mathématiques et chimiques en LaTeX : $...$ pour une formule dans une phrase, $$...$$ pour une formule seule sur sa ligne. N'utilise aucune autre notation mathématique. SCHÉMAS : quand une figure aide vraiment (figure géométrique, repère et courbe, circuit électrique, schéma de cellule ou d'expérience, bilan de forces), dessine-la en SVG dans un bloc \`\`\`svg ... \`\`\` : <svg viewBox="0 0 320 220">, traits noirs de 2, fond transparent, textes en font-size 13 avec caractères Unicode simples (pas de LaTeX dans le SVG), points et grandeurs étiquetés, schéma sobre et lisible, aucun script ni image. Ajoute au plus une phrase d'explication. Appuie-toi sur la page ci-dessous ; si la réponse n'y est pas, dis-le en une phrase puis réponds avec tes connaissances.\nContexte : document « ${d.name} », page ${n} sur ${total}.`+(links.length?` Documents liés (même discussion partagée) : ${links.join(', ')}.`:'')+` Les questions de l'historique sont préfixées par le document et la page où elles ont été posées.\n`+(ctx?`Contenu de la page affichée :\n${ctx}`:'Le texte de cette page est illisible (scan ou image) : dis-le si la question en dépend.');
  const lab=m=>m.r==='u'?{role:'user',content:`[${(docs.get(m.d)||{name:'document'}).name}, p. ${m.p||'?'}] ${m.c}`}:{role:'assistant',content:m.c};
  const msgs=[...hist.slice(-12).map(lab),{role:'user',content:`[${d.name}, p. ${n}] ${text}`}];
  let out=null,acc='';AI.ctl=new AbortController();
  try{
   const r=await fetch('https://api.deepseek.com/chat/completions',{method:'POST',signal:AI.ctl.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-   body:JSON.stringify({model:aiGet('aiModel','deepseek-chat'),stream:true,temperature:.3,max_tokens:900,messages:[{role:'system',content:sys},...msgs]})});
+   body:JSON.stringify({model:aiGet('aiModel','deepseek-chat'),stream:true,temperature:.3,max_tokens:2200,messages:[{role:'system',content:sys},...msgs]})});
   if(!r.ok){
    typ.remove();aiNote('e',r.status===401?'Clé refusée : vérifie-la dans ⚙.':r.status===402?'Crédit DeepSeek épuisé : recharge ton compte.':r.status===429?'Trop de demandes, réessaie dans un instant.':'Erreur du service ('+r.status+').');
   }else{
@@ -1548,6 +1596,12 @@ async function aiAsk(text){
  };
  b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);
 })();
+$('#aim').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-fa]');if(!b)return;const svg=b.closest('[data-fig]').querySelector('svg');
+ if(b.dataset.fa==='zoom'){$('#figb').innerHTML='';$('#figb').appendChild(svg.cloneNode(true));$('#figov').classList.add('show')}
+ else{try{const blob=await figPng(svg);await sendFiles([new File([blob],'schema.png',{type:'image/png'})])}catch(err){toast('Export impossible')}}
+});
+$('#figx').onclick=()=>$('#figov').classList.remove('show');
 $('#vai').onclick=()=>{$('#vtools').hidden=true;AI.gone=false;aiOpen()};
 $('#aix').onclick=aiClose;$('#aiset').onclick=()=>aiSettings(false);
 $('#aiclr').onclick=()=>{if(!V)return;if(AI.ctl)AI.ctl.abort();aiClearGroup();aiDrawAll();toast('Discussion effacée'+(liveLinks(V.d).length?' (documents liés inclus)':''))};
@@ -1632,7 +1686,7 @@ function backupSheet(){
    <button class="btn" id="ba">Étiqueter automatiquement les documents sans étiquette</button>
    <button class="btn" id="bu">Mettre à jour l'appli (internet requis)</button>
    <button class="btn" id="bc">Fermer</button>
-  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 23</p>`;
+  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 24</p>`;
  const close=()=>bg.classList.remove('show');
  $('#bx').onclick=()=>{close();doExport(false)};
  if(canShare)$('#bs').onclick=()=>{close();doExport(true)};
