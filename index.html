@@ -88,7 +88,7 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
 </header>
 <main id="list"></main>
 <input type="file" id="bfile" hidden>
-<input type="file" id="zfile" accept=".zip,application/zip,application/x-zip-compressed" hidden>
+<input type="file" id="zfile" hidden>
 <input type="file" id="dfile" webkitdirectory multiple hidden>
 <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
 <button class="fab" id="add">＋ Ajouter des PDF</button>
@@ -216,6 +216,9 @@ async function importFiles(files){
 async function importZip(file){
  const c={ok:0,dup:0,err:0,skip:0};let pending=[],bad=false;
  try{
+  const sig=new Uint8Array(await file.slice(0,4).arrayBuffer());
+  if(!(sig[0]===0x50&&sig[1]===0x4b)){toast('« '+file.name+' » n\'est pas un fichier ZIP');return}
+  toast('Lecture du ZIP ('+fmtSize(file.size)+')…');
   const unzip=new fflate.Unzip();unzip.register(fflate.UnzipInflate);unzip.register(fflate.UnzipPassThrough);
   unzip.onfile=f=>{
    const name=fixName(f.name);
@@ -236,8 +239,8 @@ async function importZip(file){
    await Promise.all(pending);pending=[];
    iprog('Lecture du ZIP… '+Math.min(100,Math.round((o+CH)/file.size*100))+' % ('+c.ok+' PDF ajoutés)',Math.min(1,(o+CH)/file.size));
   }
- }catch(e){bad=true}
- iprog(null);render();report(c);if(bad)toast('Le ZIP semble abîmé : import partiel possible');
+ }catch(e){bad=true;console.error(e)}
+ iprog(null);render();report(c);if(bad)setTimeout(()=>toast('Problème de lecture du ZIP : '+(c.ok?'import partiel':'rien importé')),2800);
 }
 $('#file').onchange=e=>{const f=[...e.target.files];e.target.value='';importFiles(f)};
 $('#dfile').onchange=e=>{const f=[...e.target.files];e.target.value='';importFiles(f)};
@@ -612,7 +615,7 @@ function backupSheet(){
    <button class="btn" id="bi">Restaurer depuis un fichier</button>
    <button class="btn" id="ba">Étiqueter automatiquement les documents sans étiquette</button>
    <button class="btn" id="bc">Fermer</button>
-  </div>`;
+  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 8</p>`;
  const close=()=>bg.classList.remove('show');
  $('#bx').onclick=()=>{close();doExport(false)};
  if(canShare)$('#bs').onclick=()=>{close();doExport(true)};
