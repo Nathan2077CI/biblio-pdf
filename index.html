@@ -55,8 +55,10 @@ body.vsea #q,body.vsea .bar,body.vsea #chips,body.vsea #res{display:none}
 .ico.ck{background:var(--card);border:2px solid var(--bd);color:transparent;font-size:22px}
 .card.sel{border-color:var(--ac);background:var(--ac2)}
 .card.sel .ico.ck{background:var(--ac);border-color:var(--ac);color:#fff}
-.selbar{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--card);border-top:1px solid var(--bd);padding:10px 12px;display:flex;gap:8px;justify-content:center}
-.selbar .btn{flex:1;max-width:240px}
+.selbar{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--card);border-top:1px solid var(--bd);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.selbar .btn{flex:1 1 28%;max-width:none}
+.vl{padding:6px 10px;background:var(--card);border-bottom:1px solid var(--bd)}.vl select{width:100%;font-size:16px;padding:9px 8px}
+.lnk{font-size:13px;margin-top:5px;color:var(--ac);word-break:break-word;cursor:pointer}
 .chip.part{background:var(--ac2);border-color:var(--ac);color:var(--ac);border-style:dashed}
 .fab{position:fixed;right:16px;bottom:16px;z-index:6;background:var(--ac);color:#fff;border:0;border-radius:99px;padding:0 20px;height:56px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:16px}
 .prog{position:fixed;left:12px;right:12px;bottom:84px;z-index:6;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 14px;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.15)}
@@ -129,11 +131,12 @@ body.vsea #q,body.vsea .bar,body.vsea #chips,body.vsea #res{display:none}
 <input type="file" id="dfile" webkitdirectory multiple hidden>
 <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
 <button class="fab" id="add">＋ Ajouter des PDF</button>
-<div class="selbar" id="selbar" hidden><button class="btn p" id="seltag">Étiqueter</button><button class="btn" id="selshare">Partager</button><button class="btn" id="selsea">📅 Séance</button><button class="btn d" id="seldel">Supprimer</button><button class="btn p" id="pickok" hidden>Ajouter</button><button class="btn" id="pickcancel" hidden>Annuler</button></div>
+<div class="selbar" id="selbar" hidden><button class="btn p" id="seltag">Étiqueter</button><button class="btn" id="selshare">Partager</button><button class="btn" id="sellink">🔗 Lier</button><button class="btn" id="selsea">📅 Séance</button><button class="btn d" id="seldel">Supprimer</button><button class="btn p" id="pickok" hidden>Ajouter</button><button class="btn" id="pickcancel" hidden>Annuler</button></div>
 <div class="prog" id="oprog" hidden style="bottom:84px"><span id="oprogt"></span><i><s id="oprogb" style="width:0"></s></i><button class="btn" id="ocancel" style="margin-top:8px;padding:6px 12px;font-size:14px">Arrêter</button></div>
 <div class="prog" id="iprog" hidden style="bottom:268px"><span id="iprogt"></span><i><s id="iprogb" style="width:0"></s></i></div>
 <div class="prog" id="prog" hidden style="bottom:176px"><span id="progt"></span><i><s id="progb" style="width:0"></s></i></div>
 
+<div class="ov" id="lnkov" style="z-index:22"><div class="vh"><button class="ib" id="lback" aria-label="Retour">←</button><div class="t">Liens suggérés</div></div><div id="lbody" style="padding:12px;overflow:auto;flex:1"></div></div>
 <div class="ov" id="viewer">
   <div class="vh">
     <button class="ib" id="vback" aria-label="Retour">←</button>
@@ -142,11 +145,13 @@ body.vsea #q,body.vsea .bar,body.vsea #chips,body.vsea #res{display:none}
     <button class="ib" id="vbm" aria-label="Marque-page">🔖</button>
     <button class="ib" id="vsb" aria-label="Outils">🔍</button>
   </div>
+  <div class="vl" id="vlbar" hidden><select id="vlink" aria-label="Documents liés"></select></div>
   <div class="vt" id="vtools" hidden>
     <div class="row"><input type="number" id="vgo" inputmode="numeric" min="1" placeholder="Aller à la page n°"><button class="btn" id="vgob">Aller</button></div>
     <div class="row" style="margin-top:6px"><input type="search" id="vsearch" placeholder="Chercher dans ce document" autocomplete="off"><button class="ib" id="vprev" aria-label="Page précédente trouvée">▲</button><button class="ib" id="vnext" aria-label="Page suivante trouvée">▼</button></div>
     <div class="meta" id="vcnt" style="font-size:13px;margin-top:4px"></div>
     <div class="row" style="margin-top:8px;gap:8px"><button class="btn" id="zout" aria-label="Zoom moins">−</button><span class="meta" id="zlab" style="flex:1;text-align:center;font-size:14px"></span><button class="btn" id="zin" aria-label="Zoom plus">＋</button></div>
+    <button class="btn" id="vlinks" style="width:100%;margin-top:8px">🔗 Gérer les documents liés…</button>
     <button class="btn" id="vsea" style="width:100%;margin-top:8px">📅 Ajouter à une séance…</button>
     <button class="btn" id="vshare" style="width:100%;margin-top:8px">📤 Partager des pages de ce document…</button>
     <div style="margin-top:12px;font-weight:600;font-size:14px">Affichage</div>
@@ -361,6 +366,7 @@ function searchDocs(){
   if(filters.has('__fav')&&!d.fav)continue;
   if(filters.has('__none')&&d.tags.length)continue;
   if(filters.has('__bm')&&!(d.bookmarks&&d.bookmarks.length))continue;
+  if(filters.has('__link')&&!liveLinks(d).length)continue;
   let ok=true;const bc={};for(const f of filters){if(f[0]!=='_')(bc[catOf(f)]=bc[catOf(f)]||[]).push(f)}
   for(const k in bc){if(!bc[k].some(t=>d.tags.includes(t)))ok=false}
   if(!ok)continue;
@@ -389,7 +395,7 @@ function render(){
  if(view==='sea'){renderSea();return}
  $('#count').textContent=docs.size?docs.size+' document'+(docs.size>1?'s':''):'';
  // filtres actifs (compacts)
- const lab=f=>f==='__fav'?'★ Favoris':f==='__bm'?'🔖 Marque-pages':f==='__none'?'Sans étiquette':esc(f);
+ const lab=f=>f==='__fav'?'★ Favoris':f==='__bm'?'🔖 Marque-pages':f==='__link'?'🔗 Avec liens':f==='__none'?'Sans étiquette':esc(f);
  let ch='';
  if(filters.size)ch=[...filters].map(f=>`<button class="chip on" data-f="${esc(f)}">${lab(f)} ✕</button>`).join('')+`<button class="chip" data-clear="1">Tout effacer</button>`;
  $('#chips').innerHTML=ch;
@@ -398,7 +404,7 @@ function render(){
  $('#res').textContent=selMode?sel.size+' sélectionné'+(sel.size>1?'s':''):(docs.size?(q||filters.size?res.length+' résultat'+(res.length>1?'s':''):''):'');
  $('#selbtn').textContent=selMode?'Terminer':'Sélectionner';$('#fbtn').textContent='☰ Filtres'+(filters.size?' ('+filters.size+')':'');$('#fbtn').classList.toggle('act',filters.size>0);$('#selbtn').hidden=!docs.size;
  $('#selall').hidden=!selMode;$('#selall').textContent=sel.size&&res.every(r=>sel.has(r.d.id))?'Tout désélectionner':'Tout sélectionner ('+res.length+')';
- $('#selbar').hidden=!selMode;$('#add').hidden=selMode;['#seltag','#selshare','#selsea','#seldel'].forEach(s=>$(s).hidden=!!pick);$('#pickok').hidden=!pick;$('#pickcancel').hidden=!pick;$('#pickok').textContent='Ajouter ('+sel.size+')';$('#selbar').querySelectorAll('button').forEach(b=>b.disabled=!sel.size);
+ $('#selbar').hidden=!selMode;$('#add').hidden=selMode;['#seltag','#selshare','#sellink','#selsea','#seldel'].forEach(s=>$(s).hidden=!!pick);$('#pickok').hidden=!pick;$('#pickcancel').hidden=!pick;$('#pickok').textContent='Ajouter ('+sel.size+')';$('#selbar').querySelectorAll('button').forEach(b=>b.disabled=!sel.size);
  let h='';
  if(!docs.size){
   h=`<div class="empty"><b>Ta bibliothèque est vide</b>Appuie sur « Ajouter des PDF » pour importer tes cours, exercices et corrigés. Tu pourras ensuite les retrouver en tapant un simple mot.</div>`;
@@ -412,6 +418,7 @@ function render(){
     <div class="name">${hl(d.name,r.words)}</div>
     <div class="meta">${d.pages==null?'Indexation en attente…':d.pages+' page'+(d.pages>1?'s':'')} · ${fmtSize(d.size)} · ${fmtDate(d.added)}${d.lastPage>1?' · lu jusqu\'à la p. '+d.lastPage:''}</div>
     ${(d.bookmarks||[]).slice(0,3).map(b=>`<div class="bml" data-act="open" data-page="${b.page}">🔖 p. ${b.page}${b.note?' — '+hl(b.note,r.words):''}</div>`).join('')}${(d.bookmarks||[]).length>3?`<div class="meta">+ ${d.bookmarks.length-3} autre(s) marque-page(s)</div>`:''}
+    ${liveLinks(d).slice(0,4).map(x=>`<div class="lnk" data-lid="${x.id}">🔗 ${esc(x.name)}</div>`).join('')}${liveLinks(d).length>4?`<div class="meta">+ ${liveLinks(d).length-4} autre(s) lien(s)</div>`:''}
     ${d.tags.length?`<div class="tags">${d.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}
     ${r.snip?`<div class="snip">…${hl(r.snip,r.words)}…${r.page?` <span class="meta">(p. ${r.page})</span>`:''}</div>`:''}
     ${d.pages!=null&&!d.hasText&&!d.error?(ocrActive(d.id)?`<div class="warn">Reconnaissance du texte en cours…</div>`:`<div class="warn">Document scanné : contenu non cherchable. <button class="btn" data-act="ocr" style="padding:5px 10px;font-size:13px;margin-top:4px">Reconnaître le texte</button></div>`):''}
@@ -433,6 +440,7 @@ $('#list').onclick=async e=>{
  if(view==='sea'){seaListClick(e);return}
  if(selMode){const c=e.target.closest('.card');if(c){const id=c.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);render()}return}
  if(e.target.closest('#ocrall')){ocrAdd([...docs.values()].filter(d=>d.pages!=null&&!d.hasText&&!d.error).map(d=>d.id));return}
+ const lk=e.target.closest('[data-lid]');if(lk){const d2=docs.get(lk.dataset.lid);if(d2)openViewer(d2,0,[]);return}
  const b=e.target.closest('[data-act]');if(!b)return;const id=b.closest('.card').dataset.id;const d=docs.get(id);
  if(b.dataset.act==='fav'){d.fav=!d.fav;await S.put(d);render()}
  else if(b.dataset.act==='edit')editSheet(d);
@@ -454,12 +462,14 @@ function editSheet(d){
    ${CATS.filter(c=>c.k!=='autres').map(c=>grp(c,c.items)).join('')}
    ${grp(CATS[3],custom)}
    <div class="row" style="margin-top:8px"><input type="text" id="nt" placeholder="Autre étiquette (ex. : nom d'un élève)" style="flex:1"><button class="btn" id="ntb">Ajouter</button></div>
-   <div class="acts" style="margin-top:14px"><button class="btn" id="esh" style="width:100%">📤 Partager ou extraire des pages…</button></div>
+   <div class="acts" style="margin-top:14px"><button class="btn" id="elk" style="width:100%">🔗 Documents liés (${liveLinks(d).length})…</button></div>
+   <div class="acts" style="margin-top:8px"><button class="btn" id="esh" style="width:100%">📤 Partager ou extraire des pages…</button></div>
    <div class="acts"><button class="btn d ${armed?'arm':''}" id="del">${armed?'Confirmer la suppression':'Supprimer'}</button><span class="sp"></span><button class="btn" id="cn">Annuler</button><button class="btn p" id="ok">Enregistrer</button></div>`;
   sh.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{keep();const t=b.dataset.t;tags=tags.includes(t)?tags.filter(x=>x!==t):[...tags,t];draw()});
   const addCustom=()=>{const v=$('#nt').value.trim();if(v){keep();if(!tags.includes(v))tags.push(v);draw()}};
   $('#ntb').onclick=addCustom;$('#nt').onkeydown=e=>{if(e.key==='Enter')addCustom()};
   $('#esh').onclick=()=>{close();shareSheet(d)};
+  $('#elk').onclick=()=>{keep();d.name=name||d.name;d.tags=tags;S.put(d).catch(()=>{});linkSheet(d)};
   $('#cn').onclick=close;
   $('#ok').onclick=async()=>{keep();d.name=name||d.name;d.tags=tags;await S.put(d);close();render()};
   $('#del').onclick=async()=>{if(!armed){keep();armed=true;draw();return}await S.del(d.id);docs.delete(d.id);close();render();toast('Document supprimé')};
@@ -475,13 +485,14 @@ async function openViewer(d,page,terms){
  if(d.error){toast('Ce fichier ne peut pas être ouvert');return}
  let resumed=false;if(!page){if(d.lastPage>1){page=d.lastPage;resumed=true}else page=1}
  try{
+  if(V){clearTimeout(lpT);if(V.d.lastPage!==V.cur&&V.cur>0){V.d.lastPage=V.cur;S.put(V.d).catch(()=>{})}V.obs&&V.obs.disconnect();V.pdf.destroy();V=null;$('#pages').innerHTML=''}
   const blob=await S.getFile(d.id);if(!blob){toast('Fichier introuvable');return}
   const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
   let z=1;try{z=clampZ(+localStorage.getItem('viewZoom')||1)}catch(e){}
   V={pdf,d,z,obs:null,cur:page,hl:null,matches:[],mi:-1,cw:0};
   $('#vtitle').textContent=d.name;$('#vsearch').value=(terms||[]).join(' ');$('#vgo').value='';$('#vcnt').textContent='';
   $('#vtools').hidden=true;d.lastOpen=Date.now();S.put(d).catch(()=>{});drawBm();
-  $('#viewer').classList.add('show');history.pushState(null,'','#lecteur');if(resumed)toast('Reprise à la page '+page);
+  $('#viewer').classList.add('show');if(location.hash!=='#lecteur')history.pushState(null,'','#lecteur');$('#vscroll').scrollTop=0;drawLinks();if(resumed)toast('Reprise à la page '+page);
   if(terms&&terms.length){computeMatches();const i=V.matches.indexOf(page);V.mi=i;showCount()}
   await build(page);
  }catch(e){toast('Impossible d\'ouvrir ce PDF')}
@@ -614,8 +625,8 @@ window.addEventListener('hashchange',()=>{if(location.hash!=='#lecteur')closeVie
 const fsec={};
 function filterSheet(){
  const bg=$('#sbg'),sh=$('#sheet');
- const cnt={};let nFav=0,nNone=0,nBm=0;
- for(const d of docs.values()){for(const t of d.tags)cnt[t]=(cnt[t]||0)+1;if(d.fav)nFav++;if(!d.tags.length)nNone++;if(d.bookmarks&&d.bookmarks.length)nBm++}
+ const cnt={};let nFav=0,nNone=0,nBm=0,nLk=0;
+ for(const d of docs.values()){for(const t of d.tags)cnt[t]=(cnt[t]||0)+1;if(d.fav)nFav++;if(!d.tags.length)nNone++;if(d.bookmarks&&d.bookmarks.length)nBm++;if(liveLinks(d).length)nLk++}
  const close=()=>{bg.classList.remove('show');render()};
  const chip=(k,l)=>`<button class="chip ${filters.has(k)?'on':''}" data-f="${esc(k)}">${l}</button>`;
  const draw=()=>{
@@ -629,7 +640,7 @@ function filterSheet(){
   }).join('');
   sh.innerHTML=`<h2>Filtres</h2>
    <p class="meta" style="font-size:13px;margin:0 0 8px">Coche plusieurs filtres : seuls les PDF qui correspondent s'affichent. Dans une même catégorie, les choix s'additionnent (3ème <b>ou</b> 4ème) ; entre catégories, ils se croisent (3ème <b>et</b> Maths).</p>
-   <div class="row" style="gap:6px;padding-bottom:6px">${chip('__fav','★ Favoris · '+nFav)}${chip('__bm','🔖 Marque-pages · '+nBm)}${chip('__none','Sans étiquette · '+nNone)}</div>
+   <div class="row" style="gap:6px;padding-bottom:6px">${chip('__fav','★ Favoris · '+nFav)}${chip('__bm','🔖 Marque-pages · '+nBm)}${chip('__link','🔗 Avec liens · '+nLk)}${chip('__none','Sans étiquette · '+nNone)}</div>
    ${secs}
    <div class="acts stick"><button class="btn" id="fclr">Tout effacer</button><span class="sp"></span><button class="btn p" id="fok">Afficher ${n} résultat${n>1?'s':''}</button></div>`;
   sh.scrollTop=top;
@@ -934,7 +945,7 @@ async function mergeInto(keep,others){
   keep.bookmarks=[...bm.values()].sort((a,b)=>a.page-b.page);
   keep.lastPage=Math.max(keep.lastPage||0,o.lastPage||0);keep.lastOpen=Math.max(keep.lastOpen||0,o.lastOpen||0);
   if(!(keep.pagesText&&keep.pagesText.length)&&o.pagesText&&o.pagesText.length){keep.pagesText=o.pagesText;keep.pages=o.pages;keep.hasText=o.hasText;keep._all=null}
-  await S.del(o.id);docs.delete(o.id);await repointSea(o.id,keep.id);
+  await repointLinks(o,keep);await S.del(o.id);docs.delete(o.id);await repointSea(o.id,keep.id);
  }
  await S.put(keep).catch(()=>{});
 }
@@ -1180,6 +1191,96 @@ async function ocrDoc(d,lab){
  pdf.destroy();
 }
 
+/* ---------- documents liés ---------- */
+const CORW=/\b(corrige|corriges|corrigee|corrigees|correction|corrections|corro|solution|solutions)\b/g;
+function liveLinks(d){return (d.links||[]).map(i=>docs.get(i)).filter(x=>x&&x.id!==d.id)}
+function typeTag(x){return x.tags.find(t=>catOf(t)==='type')||''}
+async function linkDocs(a,b){
+ if(!a||!b||a.id===b.id)return;
+ for(const [x,y] of [[a,b],[b,a]]){x.links=[...new Set([...(x.links||[]),y.id])];await S.put(x).catch(()=>{})}
+}
+async function unlinkDocs(a,b){
+ for(const [x,y] of [[a,b],[b,a]]){x.links=(x.links||[]).filter(i=>i!==y.id);await S.put(x).catch(()=>{})}
+}
+async function repointLinks(o,keep){
+ keep.links=[...new Set([...(keep.links||[]),...(o.links||[])])].filter(i=>i!==keep.id&&i!==o.id);
+ for(const x of docs.values()){
+  if(x.id===keep.id||x.id===o.id||!(x.links||[]).includes(o.id))continue;
+  x.links=[...new Set(x.links.map(i=>i===o.id?keep.id:i))].filter(i=>i!==x.id);
+  if(!keep.links.includes(x.id))keep.links.push(x.id);
+  await S.put(x).catch(()=>{});
+ }
+}
+function drawLinks(){
+ const bar=$('#vlbar');if(!V){bar.hidden=true;return}
+ const l=liveLinks(V.d);bar.hidden=!l.length;if(!l.length)return;
+ $('#vlink').innerHTML=`<option value="">🔗 Documents liés (${l.length}) — choisir pour ouvrir</option>`+l.map(x=>`<option value="${x.id}">${esc(x.name)}${typeTag(x)?' · '+esc(typeTag(x)):''}</option>`).join('');
+}
+$('#vlink').onchange=e=>{const id=e.target.value;e.target.value='';const d2=docs.get(id);if(d2)openViewer(d2,0,[])};
+$('#vlinks').onclick=()=>{if(V){$('#vtools').hidden=true;linkSheet(V.d)}};
+function simScore(a,b){
+ const w=x=>new Set(norm(x.name).replace(CORW,' ').split(/[^a-z0-9]+/).filter(t=>t.length>=3));
+ const A=w(a),B=w(b);let n=0;for(const t of A)if(B.has(t))n++;
+ const dir=x=>(x.path||'').split('/').slice(0,-1).join('/');
+ return n+(dir(a)&&dir(a)===dir(b)?3:0);
+}
+function linkSheet(d){
+ const bg=$('#sbg'),sh=$('#sheet');let adding=false,qq='';
+ const close=()=>{bg.classList.remove('show');render();drawLinks()};
+ const draw=()=>{
+  if(!adding){
+   const l=liveLinks(d);
+   sh.innerHTML=`<h2>Documents liés</h2><p class="meta" style="font-size:13px;margin:0 0 8px">${esc(d.name)}</p>
+    ${l.length?l.map(x=>`<div class="bmr"><div class="bmg" style="cursor:default"><b>${esc(x.name)}</b>${typeTag(x)?'<br><span class="meta">'+esc(typeTag(x))+'</span>':''}</div><button class="btn" data-u="${x.id}">Délier</button></div>`).join(''):'<p class="meta">Aucun document lié pour l\'instant.</p>'}
+    <div class="acts"><button class="btn p" id="ladd">＋ Lier un document…</button><span class="sp"></span><button class="btn" id="lok">Fermer</button></div>`;
+   sh.querySelectorAll('[data-u]').forEach(b=>b.onclick=async()=>{const o=docs.get(b.dataset.u);if(o)await unlinkDocs(d,o);draw()});
+   $('#ladd').onclick=()=>{adding=true;qq='';draw()};$('#lok').onclick=close;
+  }else{
+   sh.innerHTML=`<h2>Lier à…</h2><input type="search" id="lq" placeholder="Chercher un document" autocomplete="off" value="${esc(qq)}"><div id="lres" style="margin-top:8px"></div><div class="acts"><button class="btn" id="lbk">Retour</button></div>`;
+   $('#lbk').onclick=()=>{adding=false;draw()};
+   const fill=()=>{
+    const words=norm(qq).split(/\s+/).filter(Boolean);
+    let c=[...docs.values()].filter(x=>x.id!==d.id&&!(d.links||[]).includes(x.id));
+    if(words.length)c=c.filter(x=>{const n=norm(x.name+' '+x.tags.join(' '));return words.every(w=>n.includes(w))});
+    else c=c.map(x=>[x,simScore(d,x)]).filter(p=>p[1]>0).sort((a,b)=>b[1]-a[1]).map(p=>p[0]);
+    c=c.slice(0,30);
+    $('#lres').innerHTML=(words.length?'':'<p class="meta" style="font-size:13px">Suggestions :</p>')+(c.map(x=>`<div class="bmr"><button class="bmg" data-l="${x.id}"><b>${esc(x.name)}</b>${typeTag(x)?'<br><span class="meta">'+esc(typeTag(x))+'</span>':''}</button></div>`).join('')||'<p class="meta">Aucun résultat</p>');
+    $('#lres').querySelectorAll('[data-l]').forEach(b=>b.onclick=async()=>{const o=docs.get(b.dataset.l);if(o){await linkDocs(d,o);toast('Documents liés')}adding=false;draw()});
+   };
+   $('#lq').oninput=e=>{qq=e.target.value;fill()};fill();
+  }
+ };
+ bg.onclick=e=>{if(e.target===bg)close()};
+ draw();bg.classList.add('show');
+}
+$('#sellink').onclick=async()=>{
+ const l=[...sel].map(i=>docs.get(i)).filter(Boolean);
+ if(l.length<2){toast('Sélectionne au moins 2 documents');return}
+ for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++)await linkDocs(l[i],l[j]);
+ toast(l.length+' documents liés entre eux');selMode=false;sel.clear();render();
+};
+function suggestPairs(){
+ const isC=d=>/\b(corrige|corriges|corrigee|corrigees|correction|corrections|corro|solution|solutions)\b/.test(norm(d.name))||d.tags.some(t=>/^corrig/i.test(norm(t)));
+ const base=d=>norm(d.name).replace(CORW,' ').replace(/[^a-z0-9]+/g,' ').trim();
+ const g=new Map();
+ for(const d of docs.values()){const b=base(d);if(b.length<5)continue;const k=((d.path||'').split('/').slice(0,-1).join('/'))+'|'+b;if(!g.has(k))g.set(k,[]);g.get(k).push(d)}
+ const out=[];
+ for(const a of g.values()){
+  const cs=a.filter(isC),ns=a.filter(x=>!isC(x));
+  for(const c of cs)for(const n of ns)if(!(n.links||[]).includes(c.id))out.push([n,c]);
+ }
+ return out;
+}
+function linkSuggest(){
+ const ov=$('#lnkov'),body=$('#lbody');const pairs=suggestPairs();ov.classList.add('show');
+ if(!pairs.length){body.innerHTML='<p class="meta" style="font-size:15px">Aucune paire évidente trouvée (le nom du corrigé doit contenir « corrigé » et ressembler à celui du sujet, dans le même dossier).</p>';return}
+ body.innerHTML=`<p class="meta" style="font-size:14px;margin:0 0 10px">${pairs.length} paire(s) trouvée(s). Décoche celles qui sont fausses.</p>`+pairs.map((p,i)=>`<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--bd)"><input type="checkbox" data-i="${i}" checked style="margin-top:4px"><span><b>${esc(p[0].name)}</b><br><span class="meta">↔ ${esc(p[1].name)}</span></span></label>`).join('')+`<button class="btn p" id="lgo" style="width:100%;margin-top:12px"></button>`;
+ const upd=()=>{const n=body.querySelectorAll('[data-i]:checked').length;$('#lgo').textContent='Lier la sélection ('+n+')';$('#lgo').disabled=!n};
+ body.onchange=upd;upd();
+ $('#lgo').onclick=async()=>{let n=0;for(const c of body.querySelectorAll('[data-i]:checked')){const p=pairs[+c.dataset.i];await linkDocs(p[0],p[1]);n++}toast(n+' lien(s) créé(s)');ov.classList.remove('show');render()};
+}
+$('#lback').onclick=()=>$('#lnkov').classList.remove('show');
+
 /* ---------- sauvegarde / restauration ---------- */
 const MAGIC=new TextEncoder().encode('BIBLIOPDF1\n');
 const lastBk=()=>{try{return +localStorage.getItem('lastBackup')||0}catch(e){return 0}};
@@ -1220,7 +1321,7 @@ async function importBackup(file){
    if(docs.has(m.id)||[...docs.values()].some(x=>x.fileName===m.fileName&&x.size===m.size)){skip++;continue}
    const d={id:m.id,name:String(m.name||'Sans titre'),fileName:String(m.fileName||m.name||''),size:m.length,
     tags:Array.isArray(m.tags)?m.tags.map(String):[],fav:!!m.fav,added:+m.added||Date.now(),
-    pages:Number.isFinite(m.pages)?m.pages:null,pagesText:Array.isArray(m.pagesText)?m.pagesText.map(String):null,hasText:!!m.hasText,error:!!m.error,path:String(m.path||''),ocr:!!m.ocr,lastPage:+m.lastPage||0,lastOpen:+m.lastOpen||0,
+    pages:Number.isFinite(m.pages)?m.pages:null,pagesText:Array.isArray(m.pagesText)?m.pagesText.map(String):null,hasText:!!m.hasText,error:!!m.error,path:String(m.path||''),ocr:!!m.ocr,lastPage:+m.lastPage||0,lastOpen:+m.lastOpen||0,links:Array.isArray(m.links)?m.links.map(String):[],
     bookmarks:Array.isArray(m.bookmarks)?m.bookmarks.filter(b=>b&&Number.isFinite(+b.page)).map(b=>({id:String(b.id||uid()),page:b.page|0,note:String(b.note||''),t:+b.t||Date.now()})):[]};
    await S.putFile(d.id,file.slice(base+m.offset,base+m.offset+m.length,'application/pdf'));
    await S.put(d);docs.set(d.id,d);if(d.pages==null&&!d.error){queue.push(d.id);idxTotal++}
@@ -1249,15 +1350,17 @@ function backupSheet(){
    ${canShare?'<button class="btn" id="bs">Envoyer vers Drive, WhatsApp…</button>':''}
    <button class="btn" id="bi">Restaurer depuis un fichier</button>
    <button class="btn" id="bdup">Rechercher les doublons</button>
+   <button class="btn" id="blnk">Suggérer des liens (TD ↔ corrigés)</button>
    <button class="btn" id="ba">Étiqueter automatiquement les documents sans étiquette</button>
    <button class="btn" id="bu">Mettre à jour l'appli (internet requis)</button>
    <button class="btn" id="bc">Fermer</button>
-  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 16</p>`;
+  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 17</p>`;
  const close=()=>bg.classList.remove('show');
  $('#bx').onclick=()=>{close();doExport(false)};
  if(canShare)$('#bs').onclick=()=>{close();doExport(true)};
  $('#bi').onclick=()=>{close();$('#bfile').click()};
  $('#bdup').onclick=()=>{close();dupScreen()};
+ $('#blnk').onclick=()=>{close();linkSuggest()};
  $('#ba').onclick=async()=>{close();let n=0;for(const d of docs.values()){if(d.tags.length)continue;const t=autoTags(d.path||d.fileName||d.name);if(t.length){d.tags=t;await S.put(d);n++}}render();toast(n+' document'+(n>1?'s':'')+' étiqueté'+(n>1?'s':'')+' automatiquement')};
  $('#bu').onclick=async()=>{
   if(!navigator.onLine){toast('Connecte-toi à internet d\'abord');return}
