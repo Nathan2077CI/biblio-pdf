@@ -69,6 +69,13 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
 .vt input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:16px}
 .vt .row{flex-wrap:nowrap;align-items:center}
 .vh .ib{width:38px}
+.vh .ib.on{background:var(--ac2);color:var(--ac)}
+.vt{max-height:55vh;overflow:auto}
+.page{position:relative}
+.page.bm::after{content:'🔖';position:absolute;top:-4px;right:10px;font-size:26px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45));pointer-events:none}
+.bmr{display:flex;align-items:center;border-top:1px solid var(--bd)}
+.bmg{flex:1;text-align:left;border:0;background:none;padding:9px 2px;font-size:15px;word-break:break-word;color:var(--tx)}
+.bml{font-size:13px;margin-top:5px;color:var(--ac);word-break:break-word}
 .pgb{border:1px solid var(--bd);background:var(--ac2);color:var(--ac);font-weight:700;font-size:14px;border-radius:99px;padding:7px 12px;white-space:nowrap}
 .vb{padding:8px 14px;background:var(--card);border-top:1px solid var(--bd)}
 .vb input{width:100%;height:28px;margin:0;accent-color:var(--ac)}
@@ -94,7 +101,7 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
   <h1><span>📚 Ma bibliothèque <small id="count"></small></span><button class="ib" id="menu" aria-label="Sauvegarde">💾<span id="dot" hidden style="color:var(--red);font-size:14px">●</span></button></h1>
   <input id="q" class="search" type="search" placeholder="Chercher un mot, un titre, une notion…" autocomplete="off">
   <div class="bar"><button class="chip" id="fbtn">☰ Filtres</button><button class="chip" id="selall" hidden>Tout sélectionner</button><button class="chip" id="selbtn">Sélectionner</button>
-    <select id="sort"><option value="recent">Plus récents</option><option value="name">Nom A→Z</option></select></div>
+    <select id="sort"><option value="recent">Plus récents</option><option value="opened">Dernière lecture</option><option value="name">Nom A→Z</option></select></div>
   <div class="chips" id="chips"></div>
   <div class="meta" id="res" style="font-size:13px;padding:0 2px 2px"></div>
 </header>
@@ -114,15 +121,16 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
     <button class="ib" id="vback" aria-label="Retour">←</button>
     <div class="t" id="vtitle"></div>
     <button class="pgb" id="vpg" aria-label="Aller à une page"></button>
-    <button class="ib" id="vsb" aria-label="Chercher">🔍</button>
-    <button class="ib" id="zout" aria-label="Zoom moins">−</button>
-    <button class="ib" id="zin" aria-label="Zoom plus">＋</button>
+    <button class="ib" id="vbm" aria-label="Marque-page">🔖</button>
+    <button class="ib" id="vsb" aria-label="Outils">🔍</button>
   </div>
   <div class="vt" id="vtools" hidden>
     <div class="row"><input type="number" id="vgo" inputmode="numeric" min="1" placeholder="Aller à la page n°"><button class="btn" id="vgob">Aller</button></div>
     <div class="row" style="margin-top:6px"><input type="search" id="vsearch" placeholder="Chercher dans ce document" autocomplete="off"><button class="ib" id="vprev" aria-label="Page précédente trouvée">▲</button><button class="ib" id="vnext" aria-label="Page suivante trouvée">▼</button></div>
     <div class="meta" id="vcnt" style="font-size:13px;margin-top:4px"></div>
+    <div class="row" style="margin-top:8px;gap:8px"><button class="btn" id="zout" aria-label="Zoom moins">−</button><span class="meta" id="zlab" style="flex:1;text-align:center;font-size:14px"></span><button class="btn" id="zin" aria-label="Zoom plus">＋</button></div>
     <button class="btn" id="vshare" style="width:100%;margin-top:8px">📤 Partager des pages de ce document…</button>
+    <div style="margin-top:12px;font-weight:600;font-size:14px">🔖 Marque-pages</div><div id="vbml"></div>
   </div>
   <div id="vscroll"><div id="pages"></div></div>
   <div class="vb"><input type="range" id="vslide" min="1" max="1" value="1" aria-label="Défiler les pages"></div>
@@ -306,18 +314,20 @@ function showProg(){const p=$('#prog');if(!idxTotal){p.hidden=true;return}p.hidd
  $('#progb').style.width=(idxDone/idxTotal*100)+'%'}
 
 /* ---------- recherche ---------- */
+const cmpDocs=(a,b)=>sortBy==='name'?a.d.name.localeCompare(b.d.name,'fr'):sortBy==='opened'?((b.d.lastOpen||0)-(a.d.lastOpen||0)||b.d.added-a.d.added):b.d.added-a.d.added;
 function searchDocs(){
  const words=norm(q).split(/\s+/).filter(Boolean);
  const out=[];
  for(const d of docs.values()){
   if(filters.has('__fav')&&!d.fav)continue;
   if(filters.has('__none')&&d.tags.length)continue;
+  if(filters.has('__bm')&&!(d.bookmarks&&d.bookmarks.length))continue;
   let ok=true;const bc={};for(const f of filters){if(f[0]!=='_')(bc[catOf(f)]=bc[catOf(f)]||[]).push(f)}
   for(const k in bc){if(!bc[k].some(t=>d.tags.includes(t)))ok=false}
   if(!ok)continue;
   let score=0,snip=null,page=null;
   if(words.length){
-   const head=norm(d.name+' '+d.tags.join(' '));const body=allText(d);
+   const head=norm(d.name+' '+d.tags.join(' ')+' '+(d.bookmarks||[]).map(b=>b.note).join(' '));const body=allText(d);
    for(const w of words){
     if(head.includes(w))score+=10;else if(body.includes(w))score+=1;else{ok=false;break}
    }
@@ -328,8 +338,8 @@ function searchDocs(){
   }
   out.push({d,score,snip,page,words});
  }
- out.sort((a,b)=>b.score-a.score||(sortBy==='name'?a.d.name.localeCompare(b.d.name,'fr'):b.d.added-a.d.added));
- if(!words.length)out.sort((a,b)=>sortBy==='name'?a.d.name.localeCompare(b.d.name,'fr'):b.d.added-a.d.added);
+ out.sort((a,b)=>b.score-a.score||cmpDocs(a,b));
+ if(!words.length)out.sort(cmpDocs);
  return out;
 }
 function hl(txt,words){let h=esc(txt);for(const w of words){if(w.length<2)continue;h=h.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),m=>'<mark>'+m+'</mark>')}return h}
@@ -339,7 +349,7 @@ function render(){
  if(typeof dotUpdate==='function')dotUpdate();
  $('#count').textContent=docs.size?docs.size+' document'+(docs.size>1?'s':''):'';
  // filtres actifs (compacts)
- const lab=f=>f==='__fav'?'★ Favoris':f==='__none'?'Sans étiquette':esc(f);
+ const lab=f=>f==='__fav'?'★ Favoris':f==='__bm'?'🔖 Marque-pages':f==='__none'?'Sans étiquette':esc(f);
  let ch='';
  if(filters.size)ch=[...filters].map(f=>`<button class="chip on" data-f="${esc(f)}">${lab(f)} ✕</button>`).join('')+`<button class="chip" data-clear="1">Tout effacer</button>`;
  $('#chips').innerHTML=ch;
@@ -358,9 +368,10 @@ function render(){
   const d=r.d;
   h+=`<div class="card${selMode&&sel.has(d.id)?' sel':''}" data-id="${d.id}">
    <div class="ico${selMode?' ck':''}">${selMode?'✓':'PDF'}</div>
-   <div class="body" data-act="open" data-page="${r.page||1}">
+   <div class="body" data-act="open" data-page="${r.page||0}">
     <div class="name">${hl(d.name,r.words)}</div>
-    <div class="meta">${d.pages==null?'Indexation en attente…':d.pages+' page'+(d.pages>1?'s':'')} · ${fmtSize(d.size)} · ${fmtDate(d.added)}</div>
+    <div class="meta">${d.pages==null?'Indexation en attente…':d.pages+' page'+(d.pages>1?'s':'')} · ${fmtSize(d.size)} · ${fmtDate(d.added)}${d.lastPage>1?' · lu jusqu\'à la p. '+d.lastPage:''}</div>
+    ${(d.bookmarks||[]).slice(0,3).map(b=>`<div class="bml" data-act="open" data-page="${b.page}">🔖 p. ${b.page}${b.note?' — '+hl(b.note,r.words):''}</div>`).join('')}${(d.bookmarks||[]).length>3?`<div class="meta">+ ${d.bookmarks.length-3} autre(s) marque-page(s)</div>`:''}
     ${d.tags.length?`<div class="tags">${d.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}
     ${r.snip?`<div class="snip">…${hl(r.snip,r.words)}…${r.page?` <span class="meta">(p. ${r.page})</span>`:''}</div>`:''}
     ${d.pages!=null&&!d.hasText&&!d.error?(ocrActive(d.id)?`<div class="warn">Reconnaissance du texte en cours…</div>`:`<div class="warn">Document scanné : contenu non cherchable. <button class="btn" data-act="ocr" style="padding:5px 10px;font-size:13px;margin-top:4px">Reconnaître le texte</button></div>`):''}
@@ -385,7 +396,7 @@ $('#list').onclick=async e=>{
  if(b.dataset.act==='fav'){d.fav=!d.fav;await S.put(d);render()}
  else if(b.dataset.act==='edit')editSheet(d);
  else if(b.dataset.act==='ocr')ocrAdd([id]);
- else openViewer(d,+b.dataset.page||1,norm(q).split(/\s+/).filter(w=>w.length>=2));
+ else openViewer(d,+b.dataset.page||0,norm(q).split(/\s+/).filter(w=>w.length>=2));
 };
 
 /* ---------- fiche d'édition ---------- */
@@ -421,14 +432,15 @@ let V=null;
 const ZMIN=.75,ZMAX=4,clampZ=z=>Math.max(ZMIN,Math.min(ZMAX,z));
 async function openViewer(d,page,terms){
  if(d.error){toast('Ce fichier ne peut pas être ouvert');return}
+ let resumed=false;if(!page){if(d.lastPage>1){page=d.lastPage;resumed=true}else page=1}
  try{
   const blob=await S.getFile(d.id);if(!blob){toast('Fichier introuvable');return}
   const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
   let z=1;try{z=clampZ(+localStorage.getItem('viewZoom')||1)}catch(e){}
   V={pdf,d,z,obs:null,cur:page,hl:null,matches:[],mi:-1,cw:0};
   $('#vtitle').textContent=d.name;$('#vsearch').value=(terms||[]).join(' ');$('#vgo').value='';$('#vcnt').textContent='';
-  $('#vtools').hidden=true;
-  $('#viewer').classList.add('show');history.pushState(null,'','#lecteur');
+  $('#vtools').hidden=true;d.lastOpen=Date.now();S.put(d).catch(()=>{});drawBm();
+  $('#viewer').classList.add('show');history.pushState(null,'','#lecteur');if(resumed)toast('Reprise à la page '+page);
   if(terms&&terms.length){computeMatches();const i=V.matches.indexOf(page);V.mi=i;showCount()}
   await build(page);
  }catch(e){toast('Impossible d\'ouvrir ce PDF')}
@@ -443,7 +455,7 @@ async function build(goto,keep){
  for(let i=1;i<=v.pdf.numPages;i++){const el=document.createElement('div');el.className='page';el.dataset.n=i;el.style.width=w+'px';el.style.height=Math.round(w*ratio)+'px';box.appendChild(el);v.obs.observe(el)}
  if(keep){sc.scrollLeft=keep.ox*keep.r-keep.vx;sc.scrollTop=keep.oy*keep.r-keep.vy}
  else{const t=box.children[Math.max(0,Math.min(goto,v.pdf.numPages)-1)];if(t)sc.scrollTop=t.offsetTop-8;sc.scrollLeft=0}
- pageInd();
+ v.cw=sc.clientWidth;$('#zlab').textContent=Math.round(v.z*100)+' %';markPages();pageInd();
 }
 async function draw(el){
  const v=V;if(!v||el._busy||el._done)return;el._busy=true;const pdf=v.pdf,w=v.w;
@@ -477,7 +489,7 @@ function undraw(el){if(el._done&&!el._busy){el.innerHTML='';el._done=false}}
 function pageInd(){
  if(!V)return;const sc=$('#vscroll'),mid=sc.scrollTop+sc.clientHeight/2;let n=1;
  for(const el of $('#pages').children){if(el.offsetTop<=mid)n=+el.dataset.n;else break}
- V.cur=n;$('#vpg').textContent='Page '+n+' / '+V.pdf.numPages;const sl=$('#vslide');sl.max=V.pdf.numPages;if(document.activeElement!==sl)sl.value=n;
+ V.cur=n;lpSave();$('#vbm').classList.toggle('on',!!bmAt(n));$('#vpg').textContent='Page '+n+' / '+V.pdf.numPages;const sl=$('#vslide');sl.max=V.pdf.numPages;if(document.activeElement!==sl)sl.value=n;
 }
 function scrollToPage(n){
  if(!V)return;n=Math.max(1,Math.min(V.pdf.numPages,n|0));
@@ -553,7 +565,7 @@ $('#vgob').onclick=goPage;$('#vgo').onkeydown=e=>{if(e.key==='Enter')goPage()};
 $('#vsearch').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#vsearch').blur();doSearch(1)}};
 $('#vnext').onclick=()=>doSearch(1);$('#vprev').onclick=()=>doSearch(-1);
 $('#vsearch').oninput=()=>{if(V&&!$('#vsearch').value.trim()){V.hl=null;V.matches=[];V.mi=-1;showCount();build(V.cur)}};
-function closeViewer(){if(!V)return;V.obs&&V.obs.disconnect();V.pdf.destroy();V=null;$('#pages').innerHTML='';$('#viewer').classList.remove('show')}
+function closeViewer(){if(!V)return;clearTimeout(lpT);if(V.d.lastPage!==V.cur&&V.cur>0){V.d.lastPage=V.cur;S.put(V.d).catch(()=>{})}V.obs&&V.obs.disconnect();V.pdf.destroy();V=null;$('#pages').innerHTML='';$('#viewer').classList.remove('show');render()}
 $('#vback').onclick=()=>{if(location.hash==='#lecteur')history.back();else closeViewer()};
 window.addEventListener('hashchange',()=>{if(location.hash!=='#lecteur')closeViewer()});
 
@@ -561,8 +573,8 @@ window.addEventListener('hashchange',()=>{if(location.hash!=='#lecteur')closeVie
 const fsec={};
 function filterSheet(){
  const bg=$('#sbg'),sh=$('#sheet');
- const cnt={};let nFav=0,nNone=0;
- for(const d of docs.values()){for(const t of d.tags)cnt[t]=(cnt[t]||0)+1;if(d.fav)nFav++;if(!d.tags.length)nNone++}
+ const cnt={};let nFav=0,nNone=0,nBm=0;
+ for(const d of docs.values()){for(const t of d.tags)cnt[t]=(cnt[t]||0)+1;if(d.fav)nFav++;if(!d.tags.length)nNone++;if(d.bookmarks&&d.bookmarks.length)nBm++}
  const close=()=>{bg.classList.remove('show');render()};
  const chip=(k,l)=>`<button class="chip ${filters.has(k)?'on':''}" data-f="${esc(k)}">${l}</button>`;
  const draw=()=>{
@@ -576,7 +588,7 @@ function filterSheet(){
   }).join('');
   sh.innerHTML=`<h2>Filtres</h2>
    <p class="meta" style="font-size:13px;margin:0 0 8px">Coche plusieurs filtres : seuls les PDF qui correspondent s'affichent. Dans une même catégorie, les choix s'additionnent (3ème <b>ou</b> 4ème) ; entre catégories, ils se croisent (3ème <b>et</b> Maths).</p>
-   <div class="row" style="gap:6px;padding-bottom:6px">${chip('__fav','★ Favoris · '+nFav)}${chip('__none','Sans étiquette · '+nNone)}</div>
+   <div class="row" style="gap:6px;padding-bottom:6px">${chip('__fav','★ Favoris · '+nFav)}${chip('__bm','🔖 Marque-pages · '+nBm)}${chip('__none','Sans étiquette · '+nNone)}</div>
    ${secs}
    <div class="acts stick"><button class="btn" id="fclr">Tout effacer</button><span class="sp"></span><button class="btn p" id="fok">Afficher ${n} résultat${n>1?'s':''}</button></div>`;
   sh.scrollTop=top;
@@ -589,6 +601,36 @@ function filterSheet(){
 }
 $('#fbtn').onclick=filterSheet;
 
+
+
+/* ---------- marque-pages et reprise de lecture ---------- */
+let lpT=0;
+function lpSave(){clearTimeout(lpT);lpT=setTimeout(()=>{if(V&&V.cur>0&&V.d.lastPage!==V.cur){V.d.lastPage=V.cur;S.put(V.d).catch(()=>{})}},1500)}
+const bmAt=n=>V&&(V.d.bookmarks||[]).find(b=>b.page===n);
+function markPages(){if(!V)return;const set=new Set((V.d.bookmarks||[]).map(b=>b.page));for(const el of $('#pages').children)el.classList.toggle('bm',set.has(+el.dataset.n))}
+function drawBm(){
+ if(!V)return;const l=(V.d.bookmarks||[]).slice().sort((a,b)=>a.page-b.page);
+ $('#vbml').innerHTML=l.length?l.map(b=>`<div class="bmr"><button class="bmg" data-p="${b.page}"><b>p. ${b.page}</b>${b.note?' · '+esc(b.note):''}</button><button class="ib" data-e="${b.page}" aria-label="Modifier">✎</button></div>`).join(''):'<span class="meta" style="font-size:13px">Aucun marque-page. Touche 🔖 en haut pour marquer la page affichée.</span>';
+}
+$('#vbml').onclick=e=>{
+ const g=e.target.closest('[data-p]'),ed=e.target.closest('[data-e]');
+ if(g){scrollToPage(+g.dataset.p);$('#vtools').hidden=true}
+ else if(ed)bmSheet(+ed.dataset.e);
+};
+function bmSheet(page){
+ if(!V)return;const d=V.d,bg=$('#sbg'),sh=$('#sheet');const ex=bmAt(page);
+ sh.innerHTML=`<h2>🔖 Marque-page · page ${page}</h2>
+  <label>Note (facultatif)</label><input type="text" id="bn" value="${esc(ex?ex.note:'')}" placeholder="Ex. : exercice 5 pour Léa" autocomplete="off" maxlength="200">
+  <div class="acts">${ex?'<button class="btn d" id="bd">Supprimer</button>':''}<span class="sp"></span><button class="btn" id="cn">Annuler</button><button class="btn p" id="ok">Enregistrer</button></div>`;
+ const close=()=>bg.classList.remove('show');
+ const done=()=>{close();drawBm();markPages();$('#vbm').classList.toggle('on',!!bmAt(V.cur));render()};
+ const save=async()=>{const note=$('#bn').value.trim();d.bookmarks=d.bookmarks||[];let b=d.bookmarks.find(x=>x.page===page);if(b)b.note=note;else d.bookmarks.push({id:uid(),page,note,t:Date.now()});d.bookmarks.sort((a,b)=>a.page-b.page);await S.put(d).catch(()=>{});done();toast('Marque-page enregistré')};
+ $('#ok').onclick=save;$('#cn').onclick=close;$('#bn').onkeydown=e=>{if(e.key==='Enter')save()};
+ if(ex)$('#bd').onclick=async()=>{d.bookmarks=d.bookmarks.filter(x=>x.page!==page);await S.put(d).catch(()=>{});done();toast('Marque-page supprimé')};
+ bg.onclick=e=>{if(e.target===bg)close()};
+ bg.classList.add('show');setTimeout(()=>{try{$('#bn').focus()}catch(e){}},150);
+}
+$('#vbm').onclick=()=>{if(V)bmSheet(V.cur)};
 
 /* ---------- partage / extraction de pages ---------- */
 function parseRanges(s,n){
@@ -818,7 +860,8 @@ async function importBackup(file){
    if(docs.has(m.id)||[...docs.values()].some(x=>x.fileName===m.fileName&&x.size===m.size)){skip++;continue}
    const d={id:m.id,name:String(m.name||'Sans titre'),fileName:String(m.fileName||m.name||''),size:m.length,
     tags:Array.isArray(m.tags)?m.tags.map(String):[],fav:!!m.fav,added:+m.added||Date.now(),
-    pages:Number.isFinite(m.pages)?m.pages:null,pagesText:Array.isArray(m.pagesText)?m.pagesText.map(String):null,hasText:!!m.hasText,error:!!m.error};
+    pages:Number.isFinite(m.pages)?m.pages:null,pagesText:Array.isArray(m.pagesText)?m.pagesText.map(String):null,hasText:!!m.hasText,error:!!m.error,path:String(m.path||''),ocr:!!m.ocr,lastPage:+m.lastPage||0,lastOpen:+m.lastOpen||0,
+    bookmarks:Array.isArray(m.bookmarks)?m.bookmarks.filter(b=>b&&Number.isFinite(+b.page)).map(b=>({id:String(b.id||uid()),page:b.page|0,note:String(b.note||''),t:+b.t||Date.now()})):[]};
    await S.putFile(d.id,file.slice(base+m.offset,base+m.offset+m.length,'application/pdf'));
    await S.put(d);docs.set(d.id,d);if(d.pages==null&&!d.error){queue.push(d.id);idxTotal++}
    added++;
@@ -841,7 +884,7 @@ function backupSheet(){
    <button class="btn" id="ba">Étiqueter automatiquement les documents sans étiquette</button>
    <button class="btn" id="bu">Mettre à jour l'appli (internet requis)</button>
    <button class="btn" id="bc">Fermer</button>
-  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 12</p>`;
+  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 13</p>`;
  const close=()=>bg.classList.remove('show');
  $('#bx').onclick=()=>{close();doExport(false)};
  if(canShare)$('#bs').onclick=()=>{close();doExport(true)};
