@@ -83,7 +83,8 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
 <input type="file" id="bfile" hidden>
 <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
 <button class="fab" id="add">＋ Ajouter des PDF</button>
-<div class="prog" id="prog" hidden><span id="progt"></span><i><s id="progb" style="width:0"></s></i></div>
+<div class="prog" id="oprog" hidden style="bottom:84px"><span id="oprogt"></span><i><s id="oprogb" style="width:0"></s></i><button class="btn" id="ocancel" style="margin-top:8px;padding:6px 12px;font-size:14px">Arrêter</button></div>
+<div class="prog" id="prog" hidden style="bottom:176px"><span id="progt"></span><i><s id="progb" style="width:0"></s></i></div>
 
 <div class="ov" id="viewer">
   <div class="vh">
@@ -99,6 +100,7 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
 <div class="sheet-bg" id="sbg"><div class="sheet" id="sheet"></div></div>
 
 <script src="vendor/pdf.min.js"></script>
+<script src="vendor/ocr/tesseract.min.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -232,7 +234,7 @@ function render(){
     <div class="meta">${d.pages==null?'Indexation en attente…':d.pages+' page'+(d.pages>1?'s':'')} · ${fmtSize(d.size)} · ${fmtDate(d.added)}</div>
     ${d.tags.length?`<div class="tags">${d.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}
     ${r.snip?`<div class="snip">…${hl(r.snip,r.words)}…${r.page?` <span class="meta">(p. ${r.page})</span>`:''}</div>`:''}
-    ${d.pages!=null&&!d.hasText&&!d.error?`<div class="warn">Document scanné : son contenu n'est pas cherchable (titre et étiquettes seulement).</div>`:''}
+    ${d.pages!=null&&!d.hasText&&!d.error?(ocrActive(d.id)?`<div class="warn">Reconnaissance du texte en cours…</div>`:`<div class="warn">Document scanné : contenu non cherchable. <button class="btn" data-act="ocr" style="padding:5px 10px;font-size:13px;margin-top:4px">Reconnaître le texte</button></div>`):''}
     ${d.error?`<div class="warn">Lecture impossible : fichier peut-être protégé ou abîmé.</div>`:''}
    </div>
    <div class="side">
@@ -240,15 +242,19 @@ function render(){
     <button class="ib" data-act="edit" aria-label="Modifier">⋯</button>
    </div></div>`;
  }
+ const pend=[...docs.values()].filter(d=>d.pages!=null&&!d.hasText&&!d.error&&!ocrActive(d.id));
+ if(pend.length>=2)h=`<button class="btn" id="ocrall" style="width:100%;margin-bottom:10px">Reconnaître le texte des ${pend.length} documents scannés</button>`+h;
  $('#list').innerHTML=h;
 }
 $('#q').oninput=e=>{q=e.target.value;render()};
 $('#sort').onchange=e=>{sortBy=e.target.value;render()};
 $('#chips').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const f=b.dataset.f;filters.has(f)?filters.delete(f):filters.add(f);render()};
 $('#list').onclick=async e=>{
+ if(e.target.closest('#ocrall')){ocrAdd([...docs.values()].filter(d=>d.pages!=null&&!d.hasText&&!d.error).map(d=>d.id));return}
  const b=e.target.closest('[data-act]');if(!b)return;const id=b.closest('.card').dataset.id;const d=docs.get(id);
  if(b.dataset.act==='fav'){d.fav=!d.fav;await S.put(d);render()}
  else if(b.dataset.act==='edit')editSheet(d);
+ else if(b.dataset.act==='ocr')ocrAdd([id]);
  else openViewer(d,+b.dataset.page||1);
 };
 
@@ -326,6 +332,62 @@ function closeViewer(){if(!V)return;V.obs&&V.obs.disconnect();V.pdf.destroy();V=
 $('#vback').onclick=()=>{if(location.hash==='#lecteur')history.back();else closeViewer()};
 window.addEventListener('hashchange',()=>{if(location.hash!=='#lecteur')closeViewer()});
 
+
+
+/* ---------- reconnaissance de texte (OCR) ---------- */
+let ocrWorker=null,ocrQ=[],ocrRun=false,ocrCancel=false,ocrCur=null,wake=null;
+const ocrActive=id=>ocrQ.includes(id)||ocrCur===id;
+const absU=p=>new URL(p,location.href).href;
+async function getOcr(){
+ if(!ocrWorker)ocrWorker=await Tesseract.createWorker('fra',1,{workerPath:absU('vendor/ocr/worker.min.js'),corePath:absU('vendor/ocr/'),langPath:absU('vendor/ocr/lang/'),gzip:true,cacheMethod:'none'});
+ return ocrWorker;
+}
+function ocrProg(t,p){const e=$('#oprog');if(t==null){e.hidden=true;return}e.hidden=false;$('#oprogt').textContent=t;$('#oprogb').style.width=Math.round(p*100)+'%'}
+function ocrAdd(ids){
+ const n=ids.filter(id=>!ocrActive(id));if(!n.length)return;
+ ocrQ.push(...n);toast('Reconnaissance lancée : garde l\'appli ouverte (10 à 30 s par page).');render();runOcr();
+}
+$('#ocancel').onclick=()=>{ocrCancel=true;ocrQ=[];$('#oprogt').textContent='Arrêt en cours…'};
+async function runOcr(){
+ if(ocrRun)return;ocrRun=true;ocrCancel=false;let total=ocrQ.length,done=0;
+ try{if(navigator.wakeLock)wake=await navigator.wakeLock.request('screen')}catch(e){}
+ try{
+  while(ocrQ.length&&!ocrCancel){
+   const id=ocrQ.shift();ocrCur=id;const d=docs.get(id);if(!d){continue}
+   const lab='Document '+(done+1)+' / '+total+' : ';
+   try{await ocrDoc(d,lab)}catch(e){if(e&&e.__fatal){toast('Module de reconnaissance indisponible');ocrQ=[];break}}
+   done++;ocrCur=null;await S.put(d).catch(()=>{});render();
+  }
+ }finally{
+  ocrCur=null;ocrProg(null);ocrRun=false;
+  if(ocrWorker){try{await ocrWorker.terminate()}catch(e){}ocrWorker=null}
+  try{wake&&await wake.release()}catch(e){}wake=null;render();
+  if(!ocrCancel)toast('Reconnaissance terminée');else toast('Reconnaissance arrêtée');
+ }
+}
+async function ocrDoc(d,lab){
+ const buf=await (await S.getFile(d.id)).arrayBuffer();
+ const pdf=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;
+ let w;try{w=await getOcr()}catch(e){e.__fatal=true;throw e}
+ const pt=(d.pagesText||[]).slice();while(pt.length<pdf.numPages)pt.push('');
+ const todo=[];for(let i=0;i<pdf.numPages;i++)if((pt[i]||'').length<30)todo.push(i);
+ for(let k=0;k<todo.length&&!ocrCancel;k++){
+  ocrProg(lab+'page '+(k+1)+' / '+todo.length,k/todo.length);
+  try{
+   const p=await pdf.getPage(todo[k]+1);const b=p.getViewport({scale:1});
+   const vp=p.getViewport({scale:Math.min(3,2000/Math.max(b.width,b.height))});
+   const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+   const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
+   await p.render({canvasContext:ctx,viewport:vp}).promise;
+   const r=await w.recognize(c);c.width=c.height=0;
+   pt[todo[k]]=norm(r.data.text.replace(/\s+/g,' ')).slice(0,20000);
+  }catch(e){if(e&&e.__fatal)throw e}
+  if(k%3===2){d.pagesText=pt;d._all=null;await S.put(d).catch(()=>{})}
+ }
+ d.pagesText=pt;d._all=null;d.ocr=true;
+ d.hasText=pt.join('').length>10*Math.max(1,pdf.numPages);
+ pdf.destroy();
+}
 
 /* ---------- sauvegarde / restauration ---------- */
 const MAGIC=new TextEncoder().encode('BIBLIOPDF1\n');
