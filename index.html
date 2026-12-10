@@ -58,6 +58,7 @@ body.vsea #q,body.vsea .bar,body.vsea #chips,body.vsea #res{display:none}
 .selbar{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--card);border-top:1px solid var(--bd);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .selbar .btn{flex:1 1 28%;max-width:none}
 .vl{padding:6px 10px;background:var(--card);border-bottom:1px solid var(--bd)}.vl select{width:100%;font-size:16px;padding:9px 8px}
+.rec{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;-webkit-overflow-scrolling:touch}.rec button{flex:0 0 150px;text-align:left;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;color:inherit;font:inherit}.rec b{display:block;font-size:14px;max-height:3.9em;overflow:hidden;word-break:break-word}.rec .meta{font-size:12px;margin-top:4px}.rech{font-weight:600;font-size:14px;margin:4px 0 6px}
 .lnk{font-size:13px;margin-top:5px;color:var(--ac);word-break:break-word;cursor:pointer}
 .chip.part{background:var(--ac2);border-color:var(--ac);color:var(--ac);border-style:dashed}
 .fab{position:fixed;right:16px;bottom:16px;z-index:6;background:var(--ac);color:#fff;border:0;border-radius:99px;padding:0 20px;height:56px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:16px}
@@ -431,6 +432,8 @@ function render(){
  }
  const pend=[...docs.values()].filter(d=>d.pages!=null&&!d.hasText&&!d.error&&!ocrActive(d.id));
  if(pend.length>=2)h=`<button class="btn" id="ocrall" style="width:100%;margin-bottom:10px">Reconnaître le texte des ${pend.length} documents scannés</button>`+h;
+ if(!q&&!filters.size&&!selMode&&!pick){const rc=[...docs.values()].filter(d=>d.lastOpen&&!d.error).sort((a,b)=>b.lastOpen-a.lastOpen).slice(0,8);
+  if(rc.length)h=`<div class="rech">🕘 Récemment ouverts</div><div class="rec">${rc.map(d=>`<button data-rid="${d.id}"><b>${esc(d.name)}</b><div class="meta">${d.lastPage>1?'p. '+d.lastPage+(d.pages?' / '+d.pages:''):'Début'} · ${fmtDate(d.lastOpen)}</div></button>`).join('')}</div>`+h}
  $('#list').innerHTML=h;
 }
 $('#q').oninput=e=>{q=e.target.value;render()};
@@ -440,6 +443,7 @@ $('#list').onclick=async e=>{
  if(view==='sea'){seaListClick(e);return}
  if(selMode){const c=e.target.closest('.card');if(c){const id=c.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);render()}return}
  if(e.target.closest('#ocrall')){ocrAdd([...docs.values()].filter(d=>d.pages!=null&&!d.hasText&&!d.error).map(d=>d.id));return}
+ const rb=e.target.closest('[data-rid]');if(rb){const d2=docs.get(rb.dataset.rid);if(d2)openViewer(d2,0,[]);return}
  const lk=e.target.closest('[data-lid]');if(lk){const d2=docs.get(lk.dataset.lid);if(d2)openViewer(d2,0,[]);return}
  const b=e.target.closest('[data-act]');if(!b)return;const id=b.closest('.card').dataset.id;const d=docs.get(id);
  if(b.dataset.act==='fav'){d.fav=!d.fav;await S.put(d);render()}
@@ -1354,7 +1358,7 @@ function backupSheet(){
    <button class="btn" id="ba">Étiqueter automatiquement les documents sans étiquette</button>
    <button class="btn" id="bu">Mettre à jour l'appli (internet requis)</button>
    <button class="btn" id="bc">Fermer</button>
-  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 17</p>`;
+  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 18</p>`;
  const close=()=>bg.classList.remove('show');
  $('#bx').onclick=()=>{close();doExport(false)};
  if(canShare)$('#bs').onclick=()=>{close();doExport(true)};
