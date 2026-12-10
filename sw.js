@@ -1,4 +1,4 @@
-const CACHE='biblio-pdf-v5';
+const CACHE='biblio-pdf-v6';
 const FILES=['./','index.html','manifest.webmanifest','vendor/pdf.min.js','vendor/pdf.worker.min.js','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','vendor/ocr/tesseract.min.js'];
 const OCR=['vendor/ocr/tesseract.min.js','vendor/ocr/worker.min.js','vendor/ocr/tesseract-core-lstm.wasm.js','vendor/ocr/tesseract-core-simd-lstm.wasm.js','vendor/ocr/lang/fra.traineddata.gz'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(async c=>{await c.addAll(FILES);await Promise.all(OCR.map(u=>c.add(u).catch(()=>{})))}).then(()=>self.skipWaiting()))});

@@ -42,6 +42,12 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
 .ib.on{color:#f59e0b}
 .empty{text-align:center;color:var(--mut);padding:50px 20px}
 .empty b{display:block;font-size:18px;color:var(--tx);margin-bottom:6px}
+.ico.ck{background:var(--card);border:2px solid var(--bd);color:transparent;font-size:22px}
+.card.sel{border-color:var(--ac);background:var(--ac2)}
+.card.sel .ico.ck{background:var(--ac);border-color:var(--ac);color:#fff}
+.selbar{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--card);border-top:1px solid var(--bd);padding:10px 12px;display:flex;gap:8px;justify-content:center}
+.selbar .btn{flex:1;max-width:240px}
+.chip.part{background:var(--ac2);border-color:var(--ac);color:var(--ac);border-style:dashed}
 .fab{position:fixed;right:16px;bottom:16px;z-index:6;background:var(--ac);color:#fff;border:0;border-radius:99px;padding:0 20px;height:56px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:16px}
 .prog{position:fixed;left:12px;right:12px;bottom:84px;z-index:6;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 14px;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.15)}
 .prog i{display:block;height:4px;background:var(--ac2);border-radius:4px;margin-top:6px;overflow:hidden}
@@ -75,7 +81,7 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
   <h1><span>📚 Ma bibliothèque <small id="count"></small></span><button class="ib" id="menu" aria-label="Sauvegarde">💾<span id="dot" hidden style="color:var(--red);font-size:14px">●</span></button></h1>
   <input id="q" class="search" type="search" placeholder="Chercher un mot, un titre, une notion…" autocomplete="off">
   <div class="chips" id="chips"></div>
-  <div class="bar"><span id="res"></span>
+  <div class="bar"><span id="res"></span><span style="display:flex;gap:6px;align-items:center"><button class="chip" id="selall" hidden>Tout sélectionner</button><button class="chip" id="selbtn">Sélectionner</button></span>
     <select id="sort"><option value="recent">Plus récents</option><option value="name">Nom A→Z</option></select>
   </div>
 </header>
@@ -83,6 +89,7 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
 <input type="file" id="bfile" hidden>
 <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
 <button class="fab" id="add">＋ Ajouter des PDF</button>
+<div class="selbar" id="selbar" hidden><button class="btn p" id="seltag">Étiqueter</button><button class="btn d" id="seldel">Supprimer</button></div>
 <div class="prog" id="oprog" hidden style="bottom:84px"><span id="oprogt"></span><i><s id="oprogb" style="width:0"></s></i><button class="btn" id="ocancel" style="margin-top:8px;padding:6px 12px;font-size:14px">Arrêter</button></div>
 <div class="prog" id="prog" hidden style="bottom:176px"><span id="progt"></span><i><s id="progb" style="width:0"></s></i></div>
 
@@ -219,7 +226,11 @@ function render(){
  }
  $('#chips').innerHTML=ch;
  const res=searchDocs();
- $('#res').textContent=docs.size?(q||filters.size?res.length+' résultat'+(res.length>1?'s':''):''):'';
+ for(const id of [...sel])if(!docs.has(id))sel.delete(id);
+ $('#res').textContent=selMode?sel.size+' sélectionné'+(sel.size>1?'s':''):(docs.size?(q||filters.size?res.length+' résultat'+(res.length>1?'s':''):''):'');
+ $('#selbtn').textContent=selMode?'Terminer':'Sélectionner';$('#selbtn').hidden=!docs.size;
+ $('#selall').hidden=!selMode;$('#selall').textContent=sel.size&&res.every(r=>sel.has(r.d.id))?'Tout désélectionner':'Tout sélectionner ('+res.length+')';
+ $('#selbar').hidden=!selMode;$('#add').hidden=selMode;$('#selbar').querySelectorAll('button').forEach(b=>b.disabled=!sel.size);
  let h='';
  if(!docs.size){
   h=`<div class="empty"><b>Ta bibliothèque est vide</b>Appuie sur « Ajouter des PDF » pour importer tes cours, exercices et corrigés. Tu pourras ensuite les retrouver en tapant un simple mot.</div>`;
@@ -227,8 +238,8 @@ function render(){
   h=`<div class="empty"><b>Aucun résultat</b>Essaie un autre mot ou retire un filtre.</div>`;
  }else for(const r of res){
   const d=r.d;
-  h+=`<div class="card" data-id="${d.id}">
-   <div class="ico">PDF</div>
+  h+=`<div class="card${selMode&&sel.has(d.id)?' sel':''}" data-id="${d.id}">
+   <div class="ico${selMode?' ck':''}">${selMode?'✓':'PDF'}</div>
    <div class="body" data-act="open" data-page="${r.page||1}">
     <div class="name">${hl(d.name,r.words)}</div>
     <div class="meta">${d.pages==null?'Indexation en attente…':d.pages+' page'+(d.pages>1?'s':'')} · ${fmtSize(d.size)} · ${fmtDate(d.added)}</div>
@@ -237,10 +248,10 @@ function render(){
     ${d.pages!=null&&!d.hasText&&!d.error?(ocrActive(d.id)?`<div class="warn">Reconnaissance du texte en cours…</div>`:`<div class="warn">Document scanné : contenu non cherchable. <button class="btn" data-act="ocr" style="padding:5px 10px;font-size:13px;margin-top:4px">Reconnaître le texte</button></div>`):''}
     ${d.error?`<div class="warn">Lecture impossible : fichier peut-être protégé ou abîmé.</div>`:''}
    </div>
-   <div class="side">
+   ${selMode?'':`<div class="side">
     <button class="ib ${d.fav?'on':''}" data-act="fav" aria-label="Favori">${d.fav?'★':'☆'}</button>
     <button class="ib" data-act="edit" aria-label="Modifier">⋯</button>
-   </div></div>`;
+   </div>`}</div>`;
  }
  const pend=[...docs.values()].filter(d=>d.pages!=null&&!d.hasText&&!d.error&&!ocrActive(d.id));
  if(pend.length>=2)h=`<button class="btn" id="ocrall" style="width:100%;margin-bottom:10px">Reconnaître le texte des ${pend.length} documents scannés</button>`+h;
@@ -250,6 +261,7 @@ $('#q').oninput=e=>{q=e.target.value;render()};
 $('#sort').onchange=e=>{sortBy=e.target.value;render()};
 $('#chips').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const f=b.dataset.f;filters.has(f)?filters.delete(f):filters.add(f);render()};
 $('#list').onclick=async e=>{
+ if(selMode){const c=e.target.closest('.card');if(c){const id=c.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);render()}return}
  if(e.target.closest('#ocrall')){ocrAdd([...docs.values()].filter(d=>d.pages!=null&&!d.hasText&&!d.error).map(d=>d.id));return}
  const b=e.target.closest('[data-act]');if(!b)return;const id=b.closest('.card').dataset.id;const d=docs.get(id);
  if(b.dataset.act==='fav'){d.fav=!d.fav;await S.put(d);render()}
@@ -333,6 +345,56 @@ $('#vback').onclick=()=>{if(location.hash==='#lecteur')history.back();else close
 window.addEventListener('hashchange',()=>{if(location.hash!=='#lecteur')closeViewer()});
 
 
+
+
+/* ---------- sélection multiple ---------- */
+let selMode=false;const sel=new Set();
+function setSel(on){selMode=on;sel.clear();render()}
+$('#selbtn').onclick=()=>setSel(!selMode);
+$('#selall').onclick=()=>{const res=searchDocs();const all=res.every(r=>sel.has(r.d.id));res.forEach(r=>all?sel.delete(r.d.id):sel.add(r.d.id));render()};
+$('#seltag').onclick=()=>multiTagSheet();
+$('#seldel').onclick=()=>multiDelSheet();
+function multiDelSheet(){
+ const bg=$('#sbg'),sh=$('#sheet'),ids=[...sel];
+ sh.innerHTML=`<h2>Supprimer ${ids.length} document${ids.length>1?'s':''} ?</h2><p style="font-size:14px">Cette action est définitive. Pense à faire une sauvegarde avant si tu n'es pas sûr.</p>
+  <div class="acts"><span class="sp"></span><button class="btn" id="cn">Annuler</button><button class="btn d arm" id="ok">Supprimer</button></div>`;
+ const close=()=>bg.classList.remove('show');
+ $('#cn').onclick=close;bg.onclick=e=>{if(e.target===bg)close()};
+ $('#ok').onclick=async()=>{close();for(const id of ids){await S.del(id);docs.delete(id)}toast(ids.length+' document(s) supprimé(s)');setSel(false)};
+ bg.classList.add('show');
+}
+function multiTagSheet(){
+ const bg=$('#sbg'),sh=$('#sheet'),ids=[...sel],ds=ids.map(id=>docs.get(id)).filter(Boolean);
+ const initial={},state={};
+ const known=new Set([...CATS.flatMap(c=>c.items),...[...docs.values()].flatMap(x=>x.tags)]);
+ for(const t of known){const n=ds.filter(d=>d.tags.includes(t)).length;state[t]=initial[t]=n===0?'none':n===ds.length?'all':'some'}
+ const close=()=>bg.classList.remove('show');
+ const draw=()=>{
+  const grp=(c,items)=>`<label>${c.l}</label><div class="row" style="gap:6px">${items.map(t=>`<button class="chip ${state[t]==='all'?'on':state[t]==='some'?'part':''}" data-t="${esc(t)}">${state[t]==='some'?'– ':''}${esc(t)}</button>`).join('')||'<span class="meta">Aucune</span>'}</div>`;
+  const custom=Object.keys(state).filter(t=>catOf(t)==='autres').sort((a,b)=>a.localeCompare(b,'fr'));
+  sh.innerHTML=`<h2>Étiqueter ${ds.length} document${ds.length>1?'s':''}</h2>
+   <p class="meta" style="font-size:13px;margin:0">Touche une étiquette pour l'ajouter à tous. Touche-la encore pour la retirer de tous. « – » = présente sur certains seulement.</p>
+   ${CATS.filter(c=>c.k!=='autres').map(c=>grp(c,c.items)).join('')}
+   ${grp(CATS[3],custom)}
+   <div class="row" style="margin-top:8px"><input type="text" id="nt" placeholder="Autre étiquette (ex. : nom d'un élève)" style="flex:1"><button class="btn" id="ntb">Ajouter</button></div>
+   <div class="acts"><span class="sp"></span><button class="btn" id="cn">Annuler</button><button class="btn p" id="ok">Appliquer</button></div>`;
+  sh.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const t=b.dataset.t;state[t]=state[t]==='all'?'none':'all';draw()});
+  const addC=()=>{const v=$('#nt').value.trim();if(v){state[v]='all';if(!(v in initial))initial[v]='none';draw()}};
+  $('#ntb').onclick=addC;$('#nt').onkeydown=e=>{if(e.key==='Enter')addC()};
+  $('#cn').onclick=close;
+  $('#ok').onclick=async()=>{
+   let changed=0;
+   for(const d of ds){
+    const before=d.tags.join('\u0001');let tags=d.tags.filter(t=>state[t]!=='none'||initial[t]==='none');
+    for(const t in state){if(state[t]==='all'&&!tags.includes(t))tags.push(t);if(state[t]==='none'&&initial[t]!=='none')tags=tags.filter(x=>x!==t)}
+    if(tags.join('\u0001')!==before){d.tags=tags;await S.put(d);changed++}
+   }
+   close();toast(changed+' document'+(changed>1?'s':'')+' mis à jour');setSel(false);
+  };
+ };
+ bg.onclick=e=>{if(e.target===bg)close()};
+ draw();bg.classList.add('show');
+}
 
 /* ---------- reconnaissance de texte (OCR) ---------- */
 let ocrWorker=null,ocrQ=[],ocrRun=false,ocrCancel=false,ocrCur=null,wake=null;
