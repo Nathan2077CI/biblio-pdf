@@ -106,7 +106,7 @@ const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Mat
 const CATS=[
  {k:'classe',l:'Classe',items:['Primaire','6ème','5ème','4ème','3ème','2nde C','2nde A','1ère C/D','1ère A','Tle C/D','Tle A']},
  {k:'matiere',l:'Matière',items:['Maths','Physique','Chimie','SVT']},
- {k:'type',l:'Type',items:['TD','Corrigé TD','Cours','Annales','Corrigé annales','Manuel','Corrigé manuel']},
+ {k:'type',l:'Type',items:['TD','Corrigé TD','Cours','Annales','Corrigé annales','Manuel','Corrigé manuel','Devoir','Corrigé devoir']},
  {k:'autres',l:'Autres',items:[]}];
 const catOf=t=>{for(const c of CATS)if(c.items.includes(t))return c.k;return 'autres'};
 if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js'}
