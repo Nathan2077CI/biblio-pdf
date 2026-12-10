@@ -13,6 +13,7 @@
 :root{--bg:#f6f7fb;--card:#fff;--tx:#1b1f2a;--mut:#6b7280;--ac:#4f46e5;--ac2:#eef0ff;--bd:#e5e7eb;--warn:#b45309;--red:#dc2626}
 @media(prefers-color-scheme:dark){:root{--bg:#10131a;--card:#1a1e29;--tx:#e8eaf0;--mut:#9aa3b2;--ac:#818cf8;--ac2:#25284a;--bd:#2a3040;--warn:#fbbf24;--red:#f87171}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 body{margin:0;font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
 button{font:inherit;color:inherit;cursor:pointer}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 12px 6px;border-bottom:1px solid var(--bd)}
@@ -87,10 +88,13 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
 </header>
 <main id="list"></main>
 <input type="file" id="bfile" hidden>
+<input type="file" id="zfile" accept=".zip,application/zip,application/x-zip-compressed" hidden>
+<input type="file" id="dfile" webkitdirectory multiple hidden>
 <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
 <button class="fab" id="add">＋ Ajouter des PDF</button>
 <div class="selbar" id="selbar" hidden><button class="btn p" id="seltag">Étiqueter</button><button class="btn d" id="seldel">Supprimer</button></div>
 <div class="prog" id="oprog" hidden style="bottom:84px"><span id="oprogt"></span><i><s id="oprogb" style="width:0"></s></i><button class="btn" id="ocancel" style="margin-top:8px;padding:6px 12px;font-size:14px">Arrêter</button></div>
+<div class="prog" id="iprog" hidden style="bottom:268px"><span id="iprogt"></span><i><s id="iprogb" style="width:0"></s></i></div>
 <div class="prog" id="prog" hidden style="bottom:176px"><span id="progt"></span><i><s id="progb" style="width:0"></s></i></div>
 
 <div class="ov" id="viewer">
@@ -108,6 +112,7 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
 
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/ocr/tesseract.min.js"></script>
+<script src="vendor/fflate.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -145,17 +150,111 @@ const fmtDate=t=>new Date(t).toLocaleDateString('fr-FR',{day:'numeric',month:'sh
 const allText=d=>d._all||(d._all=(d.pagesText||[]).join('\n'));
 
 /* ---------- import + indexation ---------- */
-$('#add').onclick=()=>$('#file').click();
-$('#file').onchange=async e=>{
- const files=[...e.target.files];e.target.value='';let added=0,dup=0;
+
+/* ---------- étiquetage automatique à partir du chemin / nom de fichier ---------- */
+function autoTags(path){
+ let s=norm(path).replace(/[_\-.()\[\],:–—]+/g,' ').replace(/\s+/g,' ');
+ s=s.replace(/cours a domicile|documents/g,' ');
+ const out=new Set();
+ // classe
+ const L={};const add=(lvl,letter)=>{(L[lvl]=L[lvl]||new Set());if(letter)L[lvl].add(letter)};
+ const lt=x=>!x?null:(x==='a'?'A':'CD');
+ let m;const re=(r,fn)=>{r.lastIndex=0;while((m=r.exec(s)))fn(m)};
+ re(/(?<![a-z0-9])(primaire|cm1|cm2|ce1|ce2|cp1|cp2)(?![a-z0-9])/g,()=>add('P'));
+ re(/(?<![a-z0-9])(?:([3-6])\s?(?:e|eme)|(sixieme)|(cinquieme)|(quatrieme)|(troisieme))(?![a-z])/g,m=>add(m[1]||(m[2]?'6':m[3]?'5':m[4]?'4':'3')));
+ re(/(?<![a-z0-9])(?:2nde?|seconde)(?:\s?(c|a)(?![a-z]))?/g,m=>add('2',m[1]?m[1].toUpperCase():null));
+ re(/(?<![a-z0-9])(?:1ere|1iere|1re|premiere)(?:\s?(c\s?\/\s?d|cd|c|d|a)(?![a-z]))?/g,m=>add('1',lt(m[1]&&m[1].replace(/\s/g,''))));
+ re(/(?<![a-z0-9])(?:tle|terminale|tl|term)(?:\s?(c\s?\/\s?d|cd|c|d|a)(?![a-z]))?(?![a-z])/g,m=>add('T',lt(m[1]&&m[1].replace(/\s/g,''))));
+ for(const k in L){const ls=[...L[k]];
+  if(k==='P')out.add('Primaire');
+  else if('3456'.includes(k))out.add(k+'ème');
+  else if(k==='2'){(ls.length?ls:['C','A']).forEach(x=>out.add('2nde '+x))}
+  else{const p=k==='1'?'1ère ':'Tle ';(ls.length?ls:['CD','A']).forEach(x=>out.add(p+(x==='CD'?'C/D':'A')))}}
+ // matière
+ const mt=/math/.test(s),ph=/phys/.test(s),ch=/chim/.test(s),pc=/(?<![a-z])pc(?![a-z])/.test(s),sv=/(?<![a-z])svt(?![a-z])|science.? de la vie|biolog/.test(s);
+ if(mt)out.add('Maths');
+ if(ph||(pc&&!ch))out.add('Physique');
+ if(ch||(pc&&!ph))out.add('Chimie');
+ if(sv)out.add('SVT');
+ // type
+ const cor=/corrig|corro|correction/.test(s);
+ const ty=[];
+ if(/annale|sujets? (?:de |du )?(?:bac|bepc|brevet|examen)/.test(s))ty.push('Annales');
+ if(/manuel|collection|livre/.test(s))ty.push('Manuel');
+ if(/devoir|composition|controle|examen|interro|evaluation/.test(s))ty.push('Devoir');
+ if(/(?<![a-z])td(?![a-z])|travaux diriges?|exercice|(?<![a-z])exos?(?![a-z])|serie/.test(s))ty.push('TD');
+ for(const t of ty)out.add(cor?'Corrigé '+(t==='Annales'?'annales':t==='Manuel'?'manuel':t==='Devoir'?'devoir':'TD'):t);
+ if(/cours|lecon|fiche|resume/.test(s))out.add('Cours');
+ return [...out];
+}
+const fixName=n=>{if(/[ÃÂ]/.test(n)){try{return decodeURIComponent(escape(n))}catch(e){}}return n};
+
+/* ---------- import (PDF, dossier, ZIP) ---------- */
+let rrT=0;const rr=()=>{if(rrT)return;rrT=setTimeout(()=>{rrT=0;render()},400)};
+function iprog(t,p){const e=$('#iprog');if(t==null){e.hidden=true;return}e.hidden=false;$('#iprogt').textContent=t;$('#iprogb').style.width=Math.round(p*100)+'%'}
+async function addOne(blob,name,path){
+ const base=name.split('/').pop();
+ if([...docs.values()].some(d=>d.fileName===base&&d.size===blob.size))return 'dup';
+ const d={id:uid(),name:base.replace(/\.pdf$/i,''),fileName:base,size:blob.size,tags:autoTags(path||base),path:path||base,fav:false,added:Date.now(),pages:null,pagesText:null,hasText:false,error:false};
+ try{await S.putFile(d.id,blob);await S.put(d)}catch(e){return 'err'}
+ docs.set(d.id,d);queue.push(d.id);idxTotal++;rr();runIndex();return 'ok';
+}
+function report(c){
+ const p=[];if(c.ok)p.push(c.ok+' ajouté'+(c.ok>1?'s':''));if(c.dup)p.push(c.dup+' déjà présent'+(c.dup>1?'s':''));
+ if(c.err)p.push(c.err+' en erreur');if(c.skip)p.push(c.skip+' fichier'+(c.skip>1?'s':'')+' non-PDF ignoré'+(c.skip>1?'s':''));
+ toast(p.join(', ')||'Aucun PDF trouvé');
+}
+async function importFiles(files){
+ const c={ok:0,dup:0,err:0,skip:0};let i=0;
  for(const f of files){
-  if([...docs.values()].some(d=>d.fileName===f.name&&d.size===f.size)){dup++;continue}
-  const d={id:uid(),name:f.name.replace(/\.pdf$/i,''),fileName:f.name,size:f.size,tags:[],fav:false,added:Date.now(),pages:null,pagesText:null,hasText:false,error:false};
-  try{await S.putFile(d.id,f);await S.put(d);docs.set(d.id,d);queue.push(d.id);added++}catch(err){toast('Impossible d\'enregistrer '+f.name)}
+  if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf'){c.skip++;continue}
+  iprog('Import… '+(++i)+' / '+files.length,i/files.length);
+  c[await addOne(f,f.name,f.webkitRelativePath||f.name)]++;
  }
- if(dup)toast(dup+' document(s) déjà présent(s) ignoré(s)');
- else if(added)toast(added+' document(s) ajouté(s)');
- idxTotal+=added;render();runIndex();
+ iprog(null);render();report(c);
+}
+async function importZip(file){
+ const c={ok:0,dup:0,err:0,skip:0};let pending=[],bad=false;
+ try{
+  const unzip=new fflate.Unzip();unzip.register(fflate.UnzipInflate);unzip.register(fflate.UnzipPassThrough);
+  unzip.onfile=f=>{
+   const name=fixName(f.name);
+   if(name.endsWith('/'))return;
+   const isPdf=/\.pdf$/i.test(name);if(!isPdf)c.skip++;
+   const chunks=[];
+   f.ondata=(err,chunk,final)=>{
+    if(err){bad=true;return}
+    if(!isPdf)return;
+    chunks.push(chunk);
+    if(final)pending.push(addOne(new Blob(chunks,{type:'application/pdf'}),name,name).then(r=>{c[r]++}));
+   };
+   f.start();
+  };
+  const CH=4*1048576;
+  for(let o=0;o<file.size;o+=CH){
+   unzip.push(new Uint8Array(await file.slice(o,o+CH).arrayBuffer()),o+CH>=file.size);
+   await Promise.all(pending);pending=[];
+   iprog('Lecture du ZIP… '+Math.min(100,Math.round((o+CH)/file.size*100))+' % ('+c.ok+' PDF ajoutés)',Math.min(1,(o+CH)/file.size));
+  }
+ }catch(e){bad=true}
+ iprog(null);render();report(c);if(bad)toast('Le ZIP semble abîmé : import partiel possible');
+}
+$('#file').onchange=e=>{const f=[...e.target.files];e.target.value='';importFiles(f)};
+$('#dfile').onchange=e=>{const f=[...e.target.files];e.target.value='';importFiles(f)};
+$('#zfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importZip(f)};
+$('#add').onclick=()=>{
+ const bg=$('#sbg'),sh=$('#sheet');
+ sh.innerHTML=`<h2>Ajouter des documents</h2>
+  <div class="acts" style="flex-direction:column;align-items:stretch;margin-top:8px">
+   <button class="btn p" id="a1">Choisir des PDF</button>
+   <button class="btn" id="a2">Importer un dossier compressé (ZIP)</button>
+   <button class="btn" id="a3">Importer un dossier (essai)</button>
+   <button class="btn" id="a4">Annuler</button></div>
+  <p class="meta" style="font-size:13px;margin-top:14px"><b>Pour tout importer d'un coup :</b> dans « Mes fichiers », garde le doigt sur ton dossier de cours, touche ⋮ → <b>Compresser</b>, puis choisis le fichier .zip ici. Les étiquettes (classe, matière, type) sont déduites automatiquement des noms de dossiers et de fichiers.</p>`;
+ const close=()=>bg.classList.remove('show');
+ $('#a1').onclick=()=>{close();$('#file').click()};$('#a2').onclick=()=>{close();$('#zfile').click()};
+ $('#a3').onclick=()=>{close();$('#dfile').click()};$('#a4').onclick=close;bg.onclick=e=>{if(e.target===bg)close()};
+ bg.classList.add('show');
 };
 async function runIndex(){
  if(indexing)return;indexing=true;showProg();
@@ -511,12 +610,14 @@ function backupSheet(){
    <button class="btn p" id="bx">Enregistrer une sauvegarde</button>
    ${canShare?'<button class="btn" id="bs">Envoyer vers Drive, WhatsApp…</button>':''}
    <button class="btn" id="bi">Restaurer depuis un fichier</button>
+   <button class="btn" id="ba">Étiqueter automatiquement les documents sans étiquette</button>
    <button class="btn" id="bc">Fermer</button>
   </div>`;
  const close=()=>bg.classList.remove('show');
  $('#bx').onclick=()=>{close();doExport(false)};
  if(canShare)$('#bs').onclick=()=>{close();doExport(true)};
  $('#bi').onclick=()=>{close();$('#bfile').click()};
+ $('#ba').onclick=async()=>{close();let n=0;for(const d of docs.values()){if(d.tags.length)continue;const t=autoTags(d.path||d.fileName||d.name);if(t.length){d.tags=t;await S.put(d);n++}}render();toast(n+' document'+(n>1?'s':'')+' étiqueté'+(n>1?'s':'')+' automatiquement')};
  $('#bc').onclick=close;bg.onclick=e=>{if(e.target===bg)close()};
  bg.classList.add('show');
 }
