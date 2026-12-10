@@ -47,6 +47,11 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
 .ib.on{color:#f59e0b}
 .empty{text-align:center;color:var(--mut);padding:50px 20px}
 .empty b{display:block;font-size:18px;color:var(--tx);margin-bottom:6px}
+.seg{display:flex;gap:4px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:3px;margin:0 0 8px}
+.seg button{flex:1;border:0;background:none;border-radius:9px;padding:8px 6px;font-weight:600;font-size:14px;color:var(--mut)}
+.seg button.on{background:var(--ac);color:#fff}
+body.vsea #q,body.vsea .bar,body.vsea #chips,body.vsea #res{display:none}
+#viewer{z-index:24}
 .ico.ck{background:var(--card);border:2px solid var(--bd);color:transparent;font-size:22px}
 .card.sel{border-color:var(--ac);background:var(--ac2)}
 .card.sel .ico.ck{background:var(--ac);border-color:var(--ac);color:#fff}
@@ -111,6 +116,7 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
 <body>
 <header>
   <h1><span>📚 Ma bibliothèque <small id="count"></small></span><button class="ib" id="menu" aria-label="Sauvegarde">💾<span id="dot" hidden style="color:var(--red);font-size:14px">●</span></button></h1>
+  <div class="seg" id="seg"><button data-v="lib" class="on">📚 Bibliothèque</button><button data-v="sea">📅 Séances</button></div>
   <input id="q" class="search" type="search" placeholder="Chercher un mot, un titre, une notion…" autocomplete="off">
   <div class="bar"><button class="chip" id="fbtn">☰ Filtres</button><button class="chip" id="selall" hidden>Tout sélectionner</button><button class="chip" id="selbtn">Sélectionner</button>
     <select id="sort"><option value="recent">Plus récents</option><option value="opened">Dernière lecture</option><option value="name">Nom A→Z</option></select></div>
@@ -123,7 +129,7 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
 <input type="file" id="dfile" webkitdirectory multiple hidden>
 <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
 <button class="fab" id="add">＋ Ajouter des PDF</button>
-<div class="selbar" id="selbar" hidden><button class="btn p" id="seltag">Étiqueter</button><button class="btn" id="selshare">Partager</button><button class="btn d" id="seldel">Supprimer</button></div>
+<div class="selbar" id="selbar" hidden><button class="btn p" id="seltag">Étiqueter</button><button class="btn" id="selshare">Partager</button><button class="btn" id="selsea">📅 Séance</button><button class="btn d" id="seldel">Supprimer</button><button class="btn p" id="pickok" hidden>Ajouter</button><button class="btn" id="pickcancel" hidden>Annuler</button></div>
 <div class="prog" id="oprog" hidden style="bottom:84px"><span id="oprogt"></span><i><s id="oprogb" style="width:0"></s></i><button class="btn" id="ocancel" style="margin-top:8px;padding:6px 12px;font-size:14px">Arrêter</button></div>
 <div class="prog" id="iprog" hidden style="bottom:268px"><span id="iprogt"></span><i><s id="iprogb" style="width:0"></s></i></div>
 <div class="prog" id="prog" hidden style="bottom:176px"><span id="progt"></span><i><s id="progb" style="width:0"></s></i></div>
@@ -141,6 +147,7 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
     <div class="row" style="margin-top:6px"><input type="search" id="vsearch" placeholder="Chercher dans ce document" autocomplete="off"><button class="ib" id="vprev" aria-label="Page précédente trouvée">▲</button><button class="ib" id="vnext" aria-label="Page suivante trouvée">▼</button></div>
     <div class="meta" id="vcnt" style="font-size:13px;margin-top:4px"></div>
     <div class="row" style="margin-top:8px;gap:8px"><button class="btn" id="zout" aria-label="Zoom moins">−</button><span class="meta" id="zlab" style="flex:1;text-align:center;font-size:14px"></span><button class="btn" id="zin" aria-label="Zoom plus">＋</button></div>
+    <button class="btn" id="vsea" style="width:100%;margin-top:8px">📅 Ajouter à une séance…</button>
     <button class="btn" id="vshare" style="width:100%;margin-top:8px">📤 Partager des pages de ce document…</button>
     <div style="margin-top:12px;font-weight:600;font-size:14px">Affichage</div>
     <div class="row" id="vmodes" style="gap:6px;margin-top:6px"><button class="chip" data-vm="day">☀️ Jour</button><button class="chip" data-vm="sepia">📜 Sépia</button><button class="chip" data-vm="night">🌙 Nuit</button><button class="chip" data-vm="auto">Auto</button></div>
@@ -149,6 +156,12 @@ mark{background:#fde68a;color:#000;border-radius:3px;padding:0 1px}
   </div>
   <div id="vscroll"><div id="pages"></div></div>
   <div class="vb" style="display:flex;align-items:center;gap:8px"><button class="ib" id="vnight" aria-label="Mode nuit" style="width:44px;flex:none">🌙</button><input type="range" id="vslide" min="1" max="1" value="1" aria-label="Défiler les pages"></div>
+</div>
+
+<div class="ov" id="seov" style="z-index:21">
+  <div class="vh"><button class="ib" id="seback" aria-label="Retour">←</button><div class="t" id="setitle"></div><button class="ib" id="semenu" aria-label="Menu de la séance">⋯</button></div>
+  <div id="sebody" style="flex:1;overflow:auto;padding:12px 12px 20px"></div>
+  <div class="vb" style="display:flex;gap:8px"><button class="btn" id="seadd" style="flex:1">＋ Ajouter</button><button class="btn p" id="sesend" style="flex:1">📤 Envoyer</button></div>
 </div>
 
 <div class="ov" id="dupov" style="z-index:22">
@@ -176,21 +189,26 @@ const catOf=t=>{for(const c of CATS)if(c.items.includes(t))return c.k;return 'au
 if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js'}
 
 /* ---------- stockage (IndexedDB, avec repli mémoire) ---------- */
-let idb=null,persist=true;const memDocs=new Map(),memFiles=new Map();
-function openDB(){return new Promise(res=>{try{const r=indexedDB.open('biblio-pdf',1);
- r.onupgradeneeded=()=>{r.result.createObjectStore('docs',{keyPath:'id'});r.result.createObjectStore('files')};
- r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}})}
+let idb=null,persist=true;const memDocs=new Map(),memFiles=new Map(),memSea=new Map();
+function openDB(){return new Promise(res=>{try{const r=indexedDB.open('biblio-pdf',2);
+ r.onupgradeneeded=()=>{const d=r.result;for(const [n,o] of [['docs',{keyPath:'id'}],['files',{}],['seances',{keyPath:'id'}]])if(!d.objectStoreNames.contains(n))d.createObjectStore(n,o)};
+ r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();res(r.result)};r.onerror=()=>res(null);
+ r.onblocked=()=>toast('Ferme les autres fenêtres de l\'appli pour finir la mise à jour')}catch(e){res(null)}})}
 const rq=(store,mode,fn)=>new Promise((res,rej)=>{const t=idb.transaction(store,mode);const r=fn(t.objectStore(store));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)});
 const S={
  async all(){return idb?rq('docs','readonly',s=>s.getAll()):[...memDocs.values()]},
  async put(d){const c=JSON.parse(JSON.stringify(d));if(idb)await rq('docs','readwrite',s=>s.put(c));else memDocs.set(c.id,c)},
  async putFile(id,b){if(idb)await rq('files','readwrite',s=>s.put(b,id));else memFiles.set(id,b)},
  async getFile(id){return idb?rq('files','readonly',s=>s.get(id)):memFiles.get(id)},
- async del(id){if(idb){await rq('docs','readwrite',s=>s.delete(id));await rq('files','readwrite',s=>s.delete(id))}else{memDocs.delete(id);memFiles.delete(id)}}
+ async del(id){if(idb){await rq('docs','readwrite',s=>s.delete(id));await rq('files','readwrite',s=>s.delete(id))}else{memDocs.delete(id);memFiles.delete(id)}},
+ async allSea(){return idb?rq('seances','readonly',s=>s.getAll()):[...memSea.values()]},
+ async putSea(x){const c=JSON.parse(JSON.stringify(x));if(idb)await rq('seances','readwrite',s=>s.put(c));else memSea.set(c.id,c)},
+ async delSea(id){if(idb)await rq('seances','readwrite',s=>s.delete(id));else memSea.delete(id)}
 };
 
 /* ---------- état ---------- */
 let docs=new Map();let q='',filters=new Set(),sortBy='recent';
+let view='lib';const SEA=new Map();let pick=null,CUR=null;
 const queue=[];let indexing=false,idxDone=0,idxTotal=0;
 
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
@@ -296,7 +314,7 @@ async function importZip(file){
 $('#file').onchange=e=>{const f=[...e.target.files];e.target.value='';importFiles(f)};
 $('#dfile').onchange=e=>{const f=[...e.target.files];e.target.value='';importFiles(f)};
 $('#zfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importZip(f)};
-$('#add').onclick=()=>{
+const addSheet=()=>{
  const bg=$('#sbg'),sh=$('#sheet');
  sh.innerHTML=`<h2>Ajouter des documents</h2>
   <div class="acts" style="flex-direction:column;align-items:stretch;margin-top:8px">
@@ -310,6 +328,7 @@ $('#add').onclick=()=>{
  $('#a3').onclick=()=>{close();$('#dfile').click()};$('#a4').onclick=close;bg.onclick=e=>{if(e.target===bg)close()};
  bg.classList.add('show');
 };
+$('#add').onclick=()=>view==='sea'?seanceForm():addSheet();
 async function runIndex(){
  if(indexing)return;indexing=true;showProg();
  while(queue.length){
@@ -367,6 +386,7 @@ function hl(txt,words){let h=esc(txt);for(const w of words){if(w.length<2)contin
 /* ---------- affichage ---------- */
 function render(){
  if(typeof dotUpdate==='function')dotUpdate();
+ if(view==='sea'){renderSea();return}
  $('#count').textContent=docs.size?docs.size+' document'+(docs.size>1?'s':''):'';
  // filtres actifs (compacts)
  const lab=f=>f==='__fav'?'★ Favoris':f==='__bm'?'🔖 Marque-pages':f==='__none'?'Sans étiquette':esc(f);
@@ -378,7 +398,7 @@ function render(){
  $('#res').textContent=selMode?sel.size+' sélectionné'+(sel.size>1?'s':''):(docs.size?(q||filters.size?res.length+' résultat'+(res.length>1?'s':''):''):'');
  $('#selbtn').textContent=selMode?'Terminer':'Sélectionner';$('#fbtn').textContent='☰ Filtres'+(filters.size?' ('+filters.size+')':'');$('#fbtn').classList.toggle('act',filters.size>0);$('#selbtn').hidden=!docs.size;
  $('#selall').hidden=!selMode;$('#selall').textContent=sel.size&&res.every(r=>sel.has(r.d.id))?'Tout désélectionner':'Tout sélectionner ('+res.length+')';
- $('#selbar').hidden=!selMode;$('#add').hidden=selMode;$('#selbar').querySelectorAll('button').forEach(b=>b.disabled=!sel.size);
+ $('#selbar').hidden=!selMode;$('#add').hidden=selMode;['#seltag','#selshare','#selsea','#seldel'].forEach(s=>$(s).hidden=!!pick);$('#pickok').hidden=!pick;$('#pickcancel').hidden=!pick;$('#pickok').textContent='Ajouter ('+sel.size+')';$('#selbar').querySelectorAll('button').forEach(b=>b.disabled=!sel.size);
  let h='';
  if(!docs.size){
   h=`<div class="empty"><b>Ta bibliothèque est vide</b>Appuie sur « Ajouter des PDF » pour importer tes cours, exercices et corrigés. Tu pourras ensuite les retrouver en tapant un simple mot.</div>`;
@@ -410,6 +430,7 @@ $('#q').oninput=e=>{q=e.target.value;render()};
 $('#sort').onchange=e=>{sortBy=e.target.value;render()};
 $('#chips').onclick=e=>{if(e.target.closest('[data-clear]')){filters.clear();render();return}const b=e.target.closest('[data-f]');if(!b)return;const f=b.dataset.f;filters.has(f)?filters.delete(f):filters.add(f);render()};
 $('#list').onclick=async e=>{
+ if(view==='sea'){seaListClick(e);return}
  if(selMode){const c=e.target.closest('.card');if(c){const id=c.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);render()}return}
  if(e.target.closest('#ocrall')){ocrAdd([...docs.values()].filter(d=>d.pages!=null&&!d.hasText&&!d.error).map(d=>d.id));return}
  const b=e.target.closest('[data-act]');if(!b)return;const id=b.closest('.card').dataset.id;const d=docs.get(id);
@@ -673,6 +694,205 @@ function bmSheet(page){
 $('#vbm').onclick=()=>{if(V)bmSheet(V.cur)};
 
 
+
+/* ---------- séances (paniers de documents) ---------- */
+const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function fmtSeaDate(s){
+ if(!s)return '';const t=todayStr();if(s===t)return 'Aujourd\'hui';
+ const d=new Date(s+'T12:00:00'),n=new Date(t+'T12:00:00'),diff=Math.round((d-n)/864e5);
+ if(diff===1)return 'Demain';
+ return d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
+}
+function seaOrder(a,b){
+ const t=todayStr(),r=s=>s.date&&s.date>=t?0:!s.date?1:2;
+ const ra=r(a),rb=r(b);if(ra!==rb)return ra-rb;
+ if(ra===0)return a.date.localeCompare(b.date)||b.created-a.created;
+ if(ra===2)return b.date.localeCompare(a.date);
+ return b.created-a.created;
+}
+function setView(v){
+ view=v;selMode=false;sel.clear();pick=null;
+ document.body.classList.toggle('vsea',v==='sea');
+ $('#seg').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+ $('#add').textContent=v==='sea'?'＋ Nouvelle séance':'＋ Ajouter des PDF';
+ render();
+}
+$('#seg').onclick=e=>{const b=e.target.closest('[data-v]');if(b)setView(b.dataset.v)};
+function renderSea(){
+ const list=[...SEA.values()].sort(seaOrder);
+ $('#count').textContent=list.length?list.length+' séance'+(list.length>1?'s':''):'';
+ $('#selbar').hidden=true;$('#add').hidden=false;
+ if(!list.length){$('#list').innerHTML=`<div class="empty"><b>Aucune séance</b>Une séance est un panier de documents préparé pour un cours (par exemple « Mardi, Léa, 3ème »). Touche « Nouvelle séance », puis ajoute-y des documents, ou coche des documents dans la bibliothèque et touche « 📅 Séance ».</div>`;return}
+ $('#list').innerHTML=list.map(s=>{
+  const n=s.items.length,miss=s.items.filter(i=>!docs.has(i.docId)).length;
+  return `<div class="card" data-sid="${s.id}"><div class="ico" style="font-size:22px">📅</div>
+   <div class="body" data-sact="open"><div class="name">${esc(s.name)}</div>
+   <div class="meta">${s.date?esc(fmtSeaDate(s.date))+' · ':''}${n} document${n>1?'s':''}${miss?` · <span style="color:var(--warn)">${miss} supprimé${miss>1?'s':''}</span>`:''}</div>
+   ${s.note?`<div class="snip" style="font-size:13px">${esc(s.note)}</div>`:''}
+   <div class="meta" style="margin-top:4px">${s.items.slice(0,3).map(i=>{const d=docs.get(i.docId);return d?esc(d.name):'(document supprimé)'}).join(' · ')}${n>3?' …':''}</div></div>
+   <div class="side"><button class="ib" data-sact="menu" aria-label="Options">⋯</button></div></div>`}).join('');
+}
+function seaListClick(e){
+ const b=e.target.closest('[data-sact]');if(!b)return;const s=SEA.get(b.closest('.card').dataset.sid);if(!s)return;
+ if(b.dataset.sact==='open')openSeance(s.id);else seanceMenu(s);
+}
+async function saveSea(s){await S.putSea(s);SEA.set(s.id,s)}
+async function repointSea(oldId,newId){
+ for(const s of SEA.values()){
+  if(!s.items.some(i=>i.docId===oldId))continue;
+  s.items.forEach(i=>{if(i.docId===oldId)i.docId=newId});
+  const seen=new Set();s.items=s.items.filter(i=>{const k=i.docId+'|'+i.pages;if(seen.has(k))return false;seen.add(k);return true});
+  await saveSea(s);
+ }
+}
+/* créer / modifier */
+function seanceForm(s){
+ const bg=$('#sbg'),sh=$('#sheet'),isNew=!s;
+ sh.innerHTML=`<h2>${isNew?'Nouvelle séance':'Modifier la séance'}</h2>
+  <label>Nom</label><input type="text" id="sn" value="${esc(s?s.name:'')}" placeholder="Ex. : Léa, 3ème, fractions" autocomplete="off">
+  <label>Date (facultatif)</label><input type="date" id="sd" value="${esc(s?s.date:'')}" style="width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:16px">
+  <label>Note (facultatif)</label><input type="text" id="sx" value="${esc(s?s.note:'')}" placeholder="Ex. : réviser les équations avant le devoir" autocomplete="off">
+  <div class="acts"><span class="sp"></span><button class="btn" id="cn">Annuler</button><button class="btn p" id="ok">${isNew?'Créer':'Enregistrer'}</button></div>`;
+ const close=()=>bg.classList.remove('show');$('#cn').onclick=close;bg.onclick=e=>{if(e.target===bg)close()};
+ $('#ok').onclick=async()=>{
+  const name=$('#sn').value.trim()||($('#sd').value?'Séance du '+fmtSeaDate($('#sd').value):'Séance');
+  if(isNew){s={id:uid(),name,date:$('#sd').value,note:$('#sx').value.trim(),created:Date.now(),items:[]}}
+  else{s.name=name;s.date=$('#sd').value;s.note=$('#sx').value.trim()}
+  await saveSea(s);close();render();if(CUR===s.id)drawSeance();
+  if(isNew)openSeance(s.id);
+ };
+ bg.classList.add('show');setTimeout(()=>{try{$('#sn').focus()}catch(e){}},150);
+}
+function seanceMenu(s){
+ const bg=$('#sbg'),sh=$('#sheet');let armed=false;
+ const draw=()=>{
+  sh.innerHTML=`<h2>${esc(s.name)}</h2><div class="acts" style="flex-direction:column;align-items:stretch;margin-top:8px">
+   <button class="btn" id="m1">Modifier (nom, date, note)</button><button class="btn" id="m2">Dupliquer cette séance</button>
+   <button class="btn d ${armed?'arm':''}" id="m3">${armed?'Confirmer la suppression':'Supprimer la séance'}</button><button class="btn" id="m4">Fermer</button></div>
+   <p class="meta" style="font-size:12.5px;margin-top:10px">Supprimer une séance ne supprime pas les documents.</p>`;
+  const close=()=>bg.classList.remove('show');
+  $('#m4').onclick=close;$('#m1').onclick=()=>{close();seanceForm(s)};
+  $('#m2').onclick=async()=>{close();const c={...JSON.parse(JSON.stringify(s)),id:uid(),name:s.name+' (copie)',created:Date.now(),date:''};c.items.forEach(i=>i.id=uid());await saveSea(c);render();toast('Séance dupliquée')};
+  $('#m3').onclick=async()=>{if(!armed){armed=true;draw();return}await S.delSea(s.id);SEA.delete(s.id);close();if(CUR===s.id)closeSeance();render();toast('Séance supprimée')};
+ };
+ bg.onclick=e=>{if(e.target===bg)bg.classList.remove('show')};draw();bg.classList.add('show');
+}
+/* ajouter des documents à une séance */
+async function addToSea(sid,docIds,pages){
+ const s=SEA.get(sid);if(!s)return 0;let n=0;
+ for(const id of docIds){if(!docs.has(id))continue;if(s.items.some(i=>i.docId===id&&i.pages===(pages||'')))continue;s.items.push({id:uid(),docId:id,pages:pages||'',note:''});n++}
+ await saveSea(s);return n;
+}
+function chooseSeance(docIds,pages){
+ const bg=$('#sbg'),sh=$('#sheet');const list=[...SEA.values()].sort(seaOrder);
+ sh.innerHTML=`<h2>Ajouter à une séance</h2><p class="meta" style="font-size:13px;margin:0 0 6px">${docIds.length} document${docIds.length>1?'s':''}${pages?' · pages '+esc(pages):''}</p>
+  <div class="acts" style="flex-direction:column;align-items:stretch;margin-top:6px">
+  ${list.map(s=>`<button class="btn" data-s="${s.id}" style="text-align:left">${esc(s.name)}<span class="meta" style="display:block;font-weight:400;font-size:12.5px">${s.date?esc(fmtSeaDate(s.date))+' · ':''}${s.items.length} document${s.items.length>1?'s':''}</span></button>`).join('')}
+  <button class="btn p" id="snew">＋ Nouvelle séance</button><button class="btn" id="cn">Annuler</button></div>`;
+ const close=()=>bg.classList.remove('show');$('#cn').onclick=close;bg.onclick=e=>{if(e.target===bg)close()};
+ sh.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{const n=await addToSea(b.dataset.s,docIds,pages);close();toast(n?n+' document'+(n>1?'s':'')+' ajouté'+(n>1?'s':'')+' à « '+SEA.get(b.dataset.s).name+' »':'Déjà dans cette séance');if(view==='sea')render();if(selMode)setSel(false)});
+ $('#snew').onclick=async()=>{
+  const s={id:uid(),name:'Nouvelle séance',date:'',note:'',created:Date.now(),items:[]};
+  await saveSea(s);await addToSea(s.id,docIds,pages);close();toast('Séance créée : ouvre l\'onglet Séances pour la renommer');if(selMode)setSel(false);if(view==='sea')render();
+ };
+ bg.classList.add('show');
+}
+$('#selsea').onclick=()=>{if(sel.size)chooseSeance([...sel])};
+$('#vsea').onclick=()=>{if(V)chooseSeance([V.d.id],String(V.cur))};
+$('#pickok').onclick=async()=>{if(!pick)return;const sid=pick.sid,ids=[...sel];pick=null;await addToSea(sid,ids,'');selMode=false;sel.clear();setView('sea');openSeance(sid)};
+$('#pickcancel').onclick=()=>setSel(false);
+
+/* détail d'une séance */
+function openSeance(id){
+ if(!SEA.get(id))return;CUR=id;$('#seov').classList.add('show');
+ if(location.hash!=='#seance')history.pushState(null,'','#seance');
+ drawSeance();
+}
+function closeSeance(silent){
+ $('#seov').classList.remove('show');CUR=null;
+ if(silent&&location.hash==='#seance')history.replaceState(null,'',location.pathname+location.search);
+ if(view==='sea')render();
+}
+$('#seback').onclick=()=>{if(location.hash==='#seance')history.back();else closeSeance()};
+window.addEventListener('hashchange',()=>{if(location.hash!=='#seance'&&location.hash!=='#lecteur'&&CUR)closeSeance()});
+function firstPage(spec){const m=(spec||'').match(/\d+/);return m?+m[0]:0}
+function drawSeance(){
+ const s=SEA.get(CUR);if(!s)return;
+ $('#setitle').textContent=s.name;
+ const b=$('#sebody');
+ let h=`<div class="meta" style="font-size:14px;margin-bottom:10px">${s.date?esc(fmtSeaDate(s.date))+' · ':''}${s.items.length} document${s.items.length>1?'s':''}</div>${s.note?`<p style="font-size:14px;margin:0 0 10px">${esc(s.note)}</p>`:''}`;
+ if(!s.items.length)h+=`<div class="empty"><b>Séance vide</b>Touche « ＋ Ajouter » pour choisir des documents de ta bibliothèque.</div>`;
+ s.items.forEach((it,i)=>{
+  const d=docs.get(it.docId);
+  h+=`<div class="card" data-i="${i}" style="align-items:center">
+   <div class="ico" style="font-size:13px">${i+1}</div>
+   <div class="body" data-a="open">${d?`<div class="name">${esc(d.name)}</div><div class="meta">${it.pages?'Pages '+esc(it.pages)+' · ':''}${d.pages?d.pages+' p. · ':''}${fmtSize(d.size)}</div>${d.tags.length?`<div class="tags">${d.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}`:`<div class="name" style="color:var(--warn)">Document supprimé</div>`}
+    ${it.note?`<div class="snip" style="font-size:13.5px">📝 ${esc(it.note)}</div>`:''}</div>
+   <div class="side"><button class="ib" data-a="up" aria-label="Monter" ${i===0?'disabled':''}>▲</button><button class="ib" data-a="edit" aria-label="Modifier">✎</button><button class="ib" data-a="down" aria-label="Descendre" ${i===s.items.length-1?'disabled':''}>▼</button></div></div>`;
+ });
+ b.innerHTML=h;
+}
+$('#sebody').onclick=async e=>{
+ const s=SEA.get(CUR),btn=e.target.closest('[data-a]');if(!s||!btn)return;
+ const i=+btn.closest('.card').dataset.i,it=s.items[i],a=btn.dataset.a;
+ if(a==='up'||a==='down'){const j=a==='up'?i-1:i+1;if(j<0||j>=s.items.length)return;[s.items[i],s.items[j]]=[s.items[j],s.items[i]];await saveSea(s);drawSeance()}
+ else if(a==='edit')itemSheet(s,it);
+ else if(a==='open'){const d=docs.get(it.docId);if(!d){toast('Ce document a été supprimé');return}openViewer(d,firstPage(it.pages),[])}
+};
+function itemSheet(s,it){
+ const bg=$('#sbg'),sh=$('#sheet'),d=docs.get(it.docId);let armed=false;
+ const draw=()=>{
+  sh.innerHTML=`<h2>${d?esc(d.name):'Document supprimé'}</h2>
+   ${d?`<label>Pages à utiliser (facultatif)</label><input type="text" id="ip" value="${esc(it.pages)}" placeholder="Ex. : 12-15, 20 (vide = tout le document)" autocomplete="off">`:''}
+   <label>Note pour cette séance (facultatif)</label><input type="text" id="in" value="${esc(it.note)}" placeholder="Ex. : exercices 3 et 4 à faire ensemble" autocomplete="off">
+   <p id="ie" class="meta" style="color:var(--red);font-size:13px"></p>
+   <div class="acts"><button class="btn d ${armed?'arm':''}" id="ir">${armed?'Confirmer le retrait':'Retirer de la séance'}</button><span class="sp"></span><button class="btn" id="cn">Annuler</button><button class="btn p" id="ok">Enregistrer</button></div>`;
+  const close=()=>bg.classList.remove('show');$('#cn').onclick=close;
+  $('#ir').onclick=async()=>{if(!armed){armed=true;draw();return}s.items=s.items.filter(x=>x!==it);await saveSea(s);close();drawSeance();render()};
+  $('#ok').onclick=async()=>{
+   const p=($('#ip')?$('#ip').value:'').trim();
+   if(p&&d&&!parseRanges(p,d.pages||99999)){$('#ie').textContent='Écris par exemple « 12-15, 20 »'+(d.pages?' (ce document a '+d.pages+' pages).':'.');return}
+   it.pages=p;it.note=$('#in').value.trim();await saveSea(s);close();drawSeance();render();
+  };
+ };
+ bg.onclick=e=>{if(e.target===bg)bg.classList.remove('show')};draw();bg.classList.add('show');
+}
+$('#seadd').onclick=()=>{
+ const sid=CUR;if(!sid)return;closeSeance(true);
+ view='lib';document.body.classList.remove('vsea');$('#seg').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v==='lib'));$('#add').textContent='＋ Ajouter des PDF';
+ pick={sid};selMode=true;sel.clear();render();toast('Coche les documents à ajouter, puis valide en bas.');
+};
+$('#semenu').onclick=()=>{const s=SEA.get(CUR);if(s)seanceMenu(s)};
+/* envoi de toute la séance */
+$('#sesend').onclick=()=>{
+ const s=SEA.get(CUR);if(!s)return;
+ const items=s.items.filter(i=>docs.has(i.docId));if(!items.length){toast('Aucun document à envoyer');return}
+ const bg=$('#sbg'),sh=$('#sheet');let files=null;
+ const close=()=>bg.classList.remove('show');
+ sh.innerHTML=`<h2>Envoyer la séance</h2><p class="meta" style="font-size:14px;margin:0 0 6px">${items.length} fichier${items.length>1?'s':''} : les pages choisies sont extraites, les autres documents sont envoyés en entier.</p><div class="meta" id="pm" style="font-size:14px;color:var(--tx)"></div><div class="acts" id="pa"></div>`;
+ const acts=()=>{
+  const a=$('#pa');
+  if(files){$('#pm').textContent='Prêt : '+files.length+' fichier'+(files.length>1?'s':'')+' ('+fmtSize(files.reduce((t,f)=>t+f.size,0))+')';
+   a.innerHTML='<button class="btn p" id="ps" style="flex:1">Envoyer…</button><button class="btn" id="pv">Enregistrer</button><button class="btn" id="cn">Fermer</button>';
+   $('#ps').onclick=()=>sendFiles(files);$('#pv').onclick=()=>{files.forEach(saveFile);toast('Enregistrés dans Téléchargements')};
+  }else a.innerHTML='<span class="sp"></span><button class="btn" id="cn">Annuler</button><button class="btn p" id="pp">Préparer</button>';
+  $('#cn').onclick=close;if($('#pp'))$('#pp').onclick=prep;
+ };
+ const prep=async()=>{
+  $('#pp').disabled=true;const out=[];let k=0;
+  try{
+   for(const it of items){
+    const d=docs.get(it.docId);$('#pm').textContent='Préparation… '+(++k)+' / '+items.length;
+    const base=String(k).padStart(2,'0')+' - '+safeName(d.name);
+    if(it.pages){const r=await extractPages(d,it.pages);if(r.err)throw new Error(r.err);out.push(new File([r.blob],base+' (p.'+r.label+').pdf',{type:'application/pdf'}))}
+    else out.push(new File([await S.getFile(d.id)],base+'.pdf',{type:'application/pdf'}));
+   }
+   files=out;acts();
+  }catch(e){$('#pm').textContent='Impossible de préparer un fichier : '+(e&&e.message?e.message:'PDF protégé ?');const b=$('#pp');if(b)b.disabled=false}
+ };
+ bg.onclick=e=>{if(e.target===bg)close()};acts();bg.classList.add('show');
+};
+
 /* ---------- doublons ---------- */
 let DUP=null;
 async function hashDoc(d){
@@ -714,7 +934,7 @@ async function mergeInto(keep,others){
   keep.bookmarks=[...bm.values()].sort((a,b)=>a.page-b.page);
   keep.lastPage=Math.max(keep.lastPage||0,o.lastPage||0);keep.lastOpen=Math.max(keep.lastOpen||0,o.lastOpen||0);
   if(!(keep.pagesText&&keep.pagesText.length)&&o.pagesText&&o.pagesText.length){keep.pagesText=o.pagesText;keep.pages=o.pages;keep.hasText=o.hasText;keep._all=null}
-  await S.del(o.id);docs.delete(o.id);
+  await S.del(o.id);docs.delete(o.id);await repointSea(o.id,keep.id);
  }
  await S.put(keep).catch(()=>{});
 }
@@ -858,7 +1078,7 @@ $('#selshare').onclick=async()=>{
 
 /* ---------- sélection multiple ---------- */
 let selMode=false;const sel=new Set();
-function setSel(on){selMode=on;sel.clear();render()}
+function setSel(on){selMode=on;sel.clear();if(!on&&pick){const sid=pick.sid;pick=null;setTimeout(()=>openSeance(sid),0)}render()}
 $('#selbtn').onclick=()=>setSel(!selMode);
 $('#selall').onclick=()=>{const res=searchDocs();const all=res.every(r=>sel.has(r.d.id));res.forEach(r=>all?sel.delete(r.d.id):sel.add(r.d.id));render()};
 $('#seltag').onclick=()=>multiTagSheet();
@@ -970,7 +1190,7 @@ async function buildBackup(){
   const f=await S.getFile(d.id);if(!f)continue;
   const m={...d};delete m._all;m.offset=off;m.length=f.size;metas.push(m);parts.push(f);off+=f.size;
  }
- const head=new TextEncoder().encode(JSON.stringify({v:1,date:Date.now(),docs:metas}));
+ const head=new TextEncoder().encode(JSON.stringify({v:1,date:Date.now(),docs:metas,seances:[...SEA.values()]}));
  const len=new Uint8Array(4);new DataView(len.buffer).setUint32(0,head.length);
  return new Blob([MAGIC,len,head,...parts],{type:'application/octet-stream'});
 }
@@ -1006,7 +1226,14 @@ async function importBackup(file){
    await S.put(d);docs.set(d.id,d);if(d.pages==null&&!d.error){queue.push(d.id);idxTotal++}
    added++;
   }
-  render();dotUpdate();toast(added+' document(s) restauré(s)'+(skip?', '+skip+' déjà présent(s)':''));
+  let sAdded=0;
+  if(Array.isArray(head.seances))for(const s of head.seances){
+   if(!s||typeof s.id!=='string'||SEA.has(s.id))continue;
+   const x={id:s.id,name:String(s.name||'Séance'),date:/^\d{4}-\d{2}-\d{2}$/.test(s.date||'')?s.date:'',note:String(s.note||''),created:+s.created||Date.now(),
+    items:Array.isArray(s.items)?s.items.filter(i=>i&&typeof i.docId==='string').map(i=>({id:String(i.id||uid()),docId:i.docId,pages:String(i.pages||''),note:String(i.note||'')})):[]};
+   await S.putSea(x);SEA.set(x.id,x);sAdded++;
+  }
+  render();dotUpdate();toast(added+' document(s) restauré(s)'+(sAdded?', '+sAdded+' séance(s)':'')+(skip?', '+skip+' déjà présent(s)':''));
   if(queue.length)runIndex();
  }catch(e){toast('Impossible de lire cette sauvegarde')}
 }
@@ -1025,7 +1252,7 @@ function backupSheet(){
    <button class="btn" id="ba">Étiqueter automatiquement les documents sans étiquette</button>
    <button class="btn" id="bu">Mettre à jour l'appli (internet requis)</button>
    <button class="btn" id="bc">Fermer</button>
-  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 15</p>`;
+  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 16</p>`;
  const close=()=>bg.classList.remove('show');
  $('#bx').onclick=()=>{close();doExport(false)};
  if(canShare)$('#bs').onclick=()=>{close();doExport(true)};
@@ -1053,6 +1280,7 @@ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catc
  if(!idb){persist=false;toast('Stockage indisponible : les documents ne seront pas conservés');}
  try{for(const d of await S.all()){docs.set(d.id,d);if(d.pages==null&&!d.error){queue.push(d.id);idxTotal++}}}catch(e){}
  if(location.hash==='#lecteur')history.replaceState(null,'',location.pathname+location.search);
+ try{for(const s of await S.allSea())SEA.set(s.id,s)}catch(e){}
  let fixed=0;
  for(const d of docs.values()){
   const bad=x=>/[ÃÂ][\u0080-\u00bf]/.test(x||'');
