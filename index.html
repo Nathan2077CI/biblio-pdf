@@ -57,7 +57,7 @@ body.vsea #q,body.vsea .bar,body.vsea #chips,body.vsea #res{display:none}
 .card.sel .ico.ck{background:var(--ac);border-color:var(--ac);color:#fff}
 .selbar{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--card);border-top:1px solid var(--bd);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .selbar .btn{flex:1 1 28%;max-width:none}
-.vl{padding:6px 10px;background:var(--card);border-bottom:1px solid var(--bd)}.vl select{width:100%;font-size:16px;padding:9px 8px}
+.vl{position:relative;padding:5px 10px;background:var(--card);border-bottom:1px solid var(--bd);z-index:5}.vlb{display:inline-flex;align-items:center;gap:6px;background:transparent;border:1px solid var(--bd);border-radius:999px;padding:5px 12px;color:var(--ac);font:inherit;font-size:14px;font-weight:600}.vlb i{font-style:normal;font-size:11px;opacity:.8}.vlm{position:absolute;left:10px;right:10px;top:100%;margin-top:4px;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.45);max-height:50vh;overflow:auto}.vlm button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--bd);padding:12px;color:inherit;font:inherit;font-size:15px}.vlm button:last-child{border-bottom:0}.vlm span{flex:1;word-break:break-word}.vlm em{font-style:normal;font-size:11px;font-weight:600;color:var(--ac);border:1px solid var(--ac);border-radius:999px;padding:2px 8px;white-space:nowrap}
 .rec{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;-webkit-overflow-scrolling:touch}.rec button{flex:0 0 150px;text-align:left;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;color:inherit;font:inherit}.rec b{display:block;font-size:14px;max-height:3.9em;overflow:hidden;word-break:break-word}.rec .meta{font-size:12px;margin-top:4px}.rech{font-weight:600;font-size:14px;margin:4px 0 6px}
 .lnk{font-size:13px;margin-top:5px;color:var(--ac);word-break:break-word;cursor:pointer}
 .chip.part{background:var(--ac2);border-color:var(--ac);color:var(--ac);border-style:dashed}
@@ -146,7 +146,7 @@ body.vsea #q,body.vsea .bar,body.vsea #chips,body.vsea #res{display:none}
     <button class="ib" id="vbm" aria-label="Marque-page">🔖</button>
     <button class="ib" id="vsb" aria-label="Outils">🔍</button>
   </div>
-  <div class="vl" id="vlbar" hidden><select id="vlink" aria-label="Documents liés"></select></div>
+  <div class="vl" id="vlbar" hidden><button class="vlb" id="vlb" aria-haspopup="true"></button><div class="vlm" id="vlm" hidden></div></div>
   <div class="vt" id="vtools" hidden>
     <div class="row"><input type="number" id="vgo" inputmode="numeric" min="1" placeholder="Aller à la page n°"><button class="btn" id="vgob">Aller</button></div>
     <div class="row" style="margin-top:6px"><input type="search" id="vsearch" placeholder="Chercher dans ce document" autocomplete="off"><button class="ib" id="vprev" aria-label="Page précédente trouvée">▲</button><button class="ib" id="vnext" aria-label="Page suivante trouvée">▼</button></div>
@@ -1218,9 +1218,12 @@ async function repointLinks(o,keep){
 function drawLinks(){
  const bar=$('#vlbar');if(!V){bar.hidden=true;return}
  const l=liveLinks(V.d);bar.hidden=!l.length;if(!l.length)return;
- $('#vlink').innerHTML=`<option value="">🔗 Documents liés (${l.length}) — choisir pour ouvrir</option>`+l.map(x=>`<option value="${x.id}">${esc(x.name)}${typeTag(x)?' · '+esc(typeTag(x)):''}</option>`).join('');
+ $('#vlb').innerHTML=`🔗 Documents liés (${l.length}) <i>▾</i>`;$('#vlm').hidden=true;
+ $('#vlm').innerHTML=l.map(x=>`<button data-o="${x.id}"><span>${esc(x.name)}</span>${typeTag(x)?`<em>${esc(typeTag(x))}</em>`:''}</button>`).join('')
 }
-$('#vlink').onchange=e=>{const id=e.target.value;e.target.value='';const d2=docs.get(id);if(d2)openViewer(d2,0,[])};
+$('#vlb').onclick=e=>{e.stopPropagation();$('#vlm').hidden=!$('#vlm').hidden};
+$('#vlm').onclick=e=>{const b=e.target.closest('[data-o]');if(!b)return;$('#vlm').hidden=true;const d2=docs.get(b.dataset.o);if(d2)openViewer(d2,0,[])};
+document.addEventListener('click',e=>{if(!e.target.closest('#vlbar'))$('#vlm').hidden=true});
 $('#vlinks').onclick=()=>{if(V){$('#vtools').hidden=true;linkSheet(V.d)}};
 function simScore(a,b){
  const w=x=>new Set(norm(x.name).replace(CORW,' ').split(/[^a-z0-9]+/).filter(t=>t.length>=3));
@@ -1358,7 +1361,7 @@ function backupSheet(){
    <button class="btn" id="ba">Étiqueter automatiquement les documents sans étiquette</button>
    <button class="btn" id="bu">Mettre à jour l'appli (internet requis)</button>
    <button class="btn" id="bc">Fermer</button>
-  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 18</p>`;
+  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 19</p>`;
  const close=()=>bg.classList.remove('show');
  $('#bx').onclick=()=>{close();doExport(false)};
  if(canShare)$('#bs').onclick=()=>{close();doExport(true)};
