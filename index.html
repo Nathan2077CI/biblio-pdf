@@ -9,6 +9,8 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>Ma bibliothèque de PDF</title>
 <meta name="claude:search" content="Bibliothèque personnelle de documents PDF pour un professeur particulier. On importe ses PDF, la page les indexe et on retrouve un document par son nom, ses étiquettes (matière, niveau, type) ou par n'importe quel mot de son contenu. Interface mobile claire avec liste de cartes, filtres, favoris et lecteur PDF intégré. Aussi appelée gestionnaire de documents ou classeur de cours.">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<script src="vendor/katex/katex.min.js" defer></script>
 <style>
 :root{--bg:#faf5ec;--card:#fffdf8;--tx:#2a2118;--mut:#7a6a58;--ac:#c2501a;--ac2:#fbe9dc;--bd:#eadfce;--warn:#a85a08;--red:#c2392b;--gr:#1f5c46;--gr2:#e1f0e8;--onac:#fff;--ong:#f6efe0;--sc:#8a7560;--sh:0 1px 2px rgba(80,50,20,.06),0 4px 14px rgba(80,50,20,.07)}
 @media(prefers-color-scheme:dark){:root{--bg:#16120d;--card:#221c15;--tx:#f1e8d9;--mut:#b3a28b;--ac:#f28f55;--ac2:#3b2819;--bd:#382e22;--warn:#fbbf24;--red:#f87171;--gr:#17402f;--gr2:#1d3a2e;--onac:#1b1006;--ong:#f6efe0;--sh:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25)}}
@@ -59,15 +61,33 @@ body.vsea #q,body.vsea .bar,body.vsea #chips,body.vsea #res{display:none}
 .selbar .btn{flex:1 1 28%;max-width:none}
 .vl{position:relative;padding:5px 10px;background:var(--card);border-bottom:1px solid var(--bd);z-index:5}.vlb{display:inline-flex;align-items:center;gap:6px;background:transparent;border:1px solid var(--bd);border-radius:999px;padding:5px 12px;color:var(--ac);font:inherit;font-size:14px;font-weight:600}.vlb i{font-style:normal;font-size:11px;opacity:.8}.vlm{position:absolute;left:10px;right:10px;top:100%;margin-top:4px;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.45);max-height:50vh;overflow:auto}.vlm button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--bd);padding:12px;color:inherit;font:inherit;font-size:15px}.vlm button:last-child{border-bottom:0}.vlm span{flex:1;word-break:break-word}.vlm em{font-style:normal;font-size:11px;font-weight:600;color:var(--ac);border:1px solid var(--ac);border-radius:999px;padding:2px 8px;white-space:nowrap}
 .rec{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;-webkit-overflow-scrolling:touch}.rec button{flex:0 0 150px;text-align:left;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;color:inherit;font:inherit}.rec b{display:block;font-size:14px;max-height:3.9em;overflow:hidden;word-break:break-word}.rec .meta{font-size:12px;margin-top:4px}.rech{font-weight:600;font-size:14px;margin:4px 0 6px}
-.aib{position:fixed;right:14px;bottom:78px;z-index:6;width:54px;height:54px;border-radius:50%;border:0;background:var(--ac);color:var(--onac);font-size:26px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
-.aip{position:fixed;left:0;right:0;bottom:0;height:58vh;z-index:9;background:var(--card);border-top:1px solid var(--bd);border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.35);display:flex;flex-direction:column}
-.aih{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--bd)}.aih b{flex:1;font-size:15px}
-.aim{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px;-webkit-overflow-scrolling:touch}
-.aim div{max-width:88%;padding:8px 11px;border-radius:14px;font-size:15px;line-height:1.4;word-break:break-word;white-space:pre-wrap}
-.aim .u{align-self:flex-end;background:var(--ac);color:var(--onac);border-bottom-right-radius:4px}.aim .a{align-self:flex-start;background:var(--ac2);color:var(--tx);border-bottom-left-radius:4px}.aim .e{align-self:center;background:transparent;color:var(--red);font-size:13px;text-align:center}.aim .n{align-self:center;background:transparent;color:var(--mut);font-size:13px;text-align:center}
-.aif{display:flex;gap:8px;padding:8px 10px;border-top:1px solid var(--bd)}.aif textarea{flex:1;resize:none;font:inherit;font-size:16px;padding:8px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);max-height:90px}
-.aif button{flex:none}
-.aic{display:flex;gap:6px;padding:6px 10px 0;flex-wrap:wrap}
+/* assistant (style messagerie) */
+.aib{position:fixed;left:0;top:0;z-index:6;width:58px;height:58px;border-radius:50%;padding:0;border:3px solid #fff;background:var(--gr);box-shadow:0 6px 18px rgba(0,0,0,.45);touch-action:none;overflow:visible;transition:left .22s cubic-bezier(.2,.9,.3,1),transform .15s}
+.aib img{width:100%;height:100%;border-radius:50%;display:block;pointer-events:none}
+.aib.drag{transition:none;transform:scale(1.08)}
+.aib::after{content:'';position:absolute;right:0;bottom:1px;width:14px;height:14px;border-radius:50%;background:#31c48d;border:2px solid #fff}
+.aidel{position:fixed;left:50%;bottom:26px;z-index:8;width:62px;height:62px;margin-left:-31px;border-radius:50%;background:rgba(20,20,20,.75);color:#fff;display:grid;place-items:center;font-size:26px;opacity:0;transform:translateY(30px) scale(.8);transition:all .18s;pointer-events:none}
+.aidel.show{opacity:1;transform:none}.aidel.hot{background:#c2392b;transform:scale(1.25)}
+.aip{position:fixed;left:0;right:0;bottom:0;height:64vh;z-index:9;background:var(--bg);border-radius:22px 22px 0 0;box-shadow:0 -8px 28px rgba(0,0,0,.4);display:flex;flex-direction:column;animation:su .24s cubic-bezier(.2,.9,.3,1)}
+.aih{display:flex;align-items:center;gap:8px;padding:10px 8px 10px 12px;background:var(--gr);color:var(--ong);border-radius:22px 22px 0 0}
+.aih img{width:38px;height:38px;border-radius:50%;flex:none}
+.aih .tt{flex:1;min-width:0;line-height:1.2}.aih .tt b{display:block;font-size:16px}.aih .tt span{display:block;font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aih .ib{color:var(--ong);width:36px}
+.aim{flex:1;overflow:auto;padding:12px 10px;display:flex;flex-direction:column;gap:6px;-webkit-overflow-scrolling:touch}
+.aim>div{max-width:86%;padding:9px 13px;border-radius:20px;font-size:15.5px;line-height:1.45;word-break:break-word;white-space:pre-wrap}
+.aim .u{align-self:flex-end;background:var(--ac);color:var(--onac);border-bottom-right-radius:6px}
+.aim .a{align-self:flex-start;background:var(--card);color:var(--tx);border-bottom-left-radius:6px;box-shadow:var(--sh)}
+.aim .cap{align-self:flex-end;max-width:86%;padding:0 6px;margin-top:6px;font-size:11.5px;color:var(--mut);white-space:normal;background:none;box-shadow:none}
+.aim .e{align-self:center;background:transparent;color:var(--red);font-size:13px;text-align:center;box-shadow:none}
+.aim .n{align-self:center;background:transparent;color:var(--mut);font-size:13px;text-align:center;box-shadow:none}
+.aim .typ{display:flex;gap:5px;padding:13px 16px}.aim .typ i{width:8px;height:8px;border-radius:50%;background:var(--mut);animation:tp 1s infinite ease-in-out}.aim .typ i:nth-child(2){animation-delay:.15s}.aim .typ i:nth-child(3){animation-delay:.3s}
+@keyframes tp{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-5px);opacity:1}}
+.aim .katex{font-size:1.08em}.aim .kd{display:block;overflow-x:auto;overflow-y:hidden;margin:4px 0;text-align:center}.aim .kd .katex-display{margin:2px 0}
+.aic{display:flex;gap:6px;padding:4px 10px 6px;overflow-x:auto;scrollbar-width:none}.aic::-webkit-scrollbar{display:none}
+.aif{display:flex;gap:8px;align-items:flex-end;padding:6px 10px calc(10px + env(safe-area-inset-bottom));background:var(--bg)}
+.aif textarea{flex:1;resize:none;font:inherit;font-size:16px;padding:11px 16px;border-radius:24px;border:0;background:var(--card);color:var(--tx);max-height:96px;box-shadow:var(--sh);outline:none}
+.aif .snd{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--ac);color:var(--onac);font-size:20px;display:grid;place-items:center}
+.aif .snd:disabled{opacity:.45}
 .lnk{font-size:13px;margin-top:5px;color:var(--ac);word-break:break-word;cursor:pointer}
 .chip.part{background:var(--ac2);border-color:var(--ac);color:var(--ac);border-style:dashed}
 .fab{position:fixed;right:16px;bottom:16px;z-index:6;background:var(--ac);color:var(--onac);border:0;border-radius:99px;padding:0 20px;height:56px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:16px}
@@ -190,12 +210,6 @@ main{padding-top:14px}
 .vb{border-top:0;box-shadow:0 -2px 10px rgba(0,0,0,.15)}
 #vscroll{background:#8a7d6b}
 .page{box-shadow:0 2px 10px rgba(0,0,0,.4);border-radius:2px}
-.aib{background:var(--gr);color:var(--ong);box-shadow:0 6px 18px rgba(0,0,0,.4)}
-.aip{border-radius:22px 22px 0 0;border-top:0}
-.aih{background:var(--gr);color:var(--ong);border-radius:22px 22px 0 0;border-bottom:0}
-.aih .ib{color:var(--ong)}
-.aim .a{background:var(--gr2);color:var(--tx)}
-.aif textarea{border-radius:18px}
 /* fenêtres */
 .sheet-bg.show{animation:fi .18s ease-out}
 .sheet-bg.show .sheet{animation:su .24s cubic-bezier(.2,.9,.3,1)}
@@ -241,12 +255,13 @@ main{padding-top:14px}
     <button class="ib" id="vbm" aria-label="Marque-page">🔖</button>
     <button class="ib" id="vsb" aria-label="Outils">🔍</button>
   </div>
-  <button class="aib" id="aib" aria-label="Assistant IA" hidden>💬</button>
+  <button class="aib" id="aib" aria-label="Assistant IA" hidden><img src="icons/icon-192.png" alt=""></button>
+  <div class="aidel" id="aidel">✕</div>
   <div class="aip" id="aip" hidden>
-   <div class="aih"><b>💬 Assistant · <span id="aipg"></span></b><button class="ib" id="aiset" aria-label="Réglages">⚙</button><button class="ib" id="aiclr" aria-label="Effacer la discussion">🗑</button><button class="ib" id="aix" aria-label="Fermer">✕</button></div>
-   <div class="aic"><button class="chip" data-q="Explique cette page simplement.">Explique cette page</button><button class="chip" data-q="Propose 3 exercices corrigés sur cette page.">Exercices</button><button class="chip" data-q="Résume cette page en 5 points.">Résumé</button><button class="chip" id="ainb">Pages voisines : non</button></div>
+   <div class="aih"><img src="icons/icon-192.png" alt=""><div class="tt"><b>Assistant</b><span id="aipg"></span></div><button class="ib" id="aiset" aria-label="Réglages">⚙</button><button class="ib" id="aiclr" aria-label="Effacer la discussion">🗑</button><button class="ib" id="aix" aria-label="Réduire">✕</button></div>
    <div class="aim" id="aim"></div>
-   <div class="aif"><textarea id="aiq" rows="1" placeholder="Ta question…"></textarea><button class="btn p" id="aisend">Envoyer</button></div>
+   <div class="aic"><button class="chip" data-q="Explique cette page simplement.">Explique cette page</button><button class="chip" data-q="Résume cette page en 5 points.">Résumé</button><button class="chip" data-q="Propose 3 exercices avec corrigé sur cette page.">Exercices</button><button class="chip" id="ainb">Pages voisines : non</button></div>
+   <div class="aif"><textarea id="aiq" rows="1" placeholder="Message…"></textarea><button class="snd" id="aisend" aria-label="Envoyer">➤</button></div>
   </div>
   <div class="vl" id="vlbar" hidden><button class="vlb" id="vlb" aria-haspopup="true"></button><div class="vlm" id="vlm" hidden></div></div>
   <div class="vt" id="vtools" hidden>
@@ -254,6 +269,7 @@ main{padding-top:14px}
     <div class="row" style="margin-top:6px"><input type="search" id="vsearch" placeholder="Chercher dans ce document" autocomplete="off"><button class="ib" id="vprev" aria-label="Page précédente trouvée">▲</button><button class="ib" id="vnext" aria-label="Page suivante trouvée">▼</button></div>
     <div class="meta" id="vcnt" style="font-size:13px;margin-top:4px"></div>
     <div class="row" style="margin-top:8px;gap:8px"><button class="btn" id="zout" aria-label="Zoom moins">−</button><span class="meta" id="zlab" style="flex:1;text-align:center;font-size:14px"></span><button class="btn" id="zin" aria-label="Zoom plus">＋</button></div>
+    <button class="btn" id="vai" style="width:100%;margin-top:8px">💬 Assistant IA</button>
     <button class="btn" id="vlinks" style="width:100%;margin-top:8px">🔗 Gérer les documents liés…</button>
     <button class="btn" id="vsea" style="width:100%;margin-top:8px">📅 Ajouter à une séance…</button>
     <button class="btn" id="vshare" style="width:100%;margin-top:8px">📤 Partager des pages de ce document…</button>
@@ -600,7 +616,7 @@ async function openViewer(d,page,terms){
   V={pdf,d,z,obs:null,cur:page,hl:null,matches:[],mi:-1,cw:0};
   $('#vtitle').textContent=d.name;$('#vsearch').value=(terms||[]).join(' ');$('#vgo').value='';$('#vcnt').textContent='';
   $('#vtools').hidden=true;d.lastOpen=Date.now();S.put(d).catch(()=>{});drawBm();
-  $('#viewer').classList.add('show');if(location.hash!=='#lecteur')history.pushState(null,'','#lecteur');$('#vscroll').scrollTop=0;drawLinks();if(AI.docId!==d.id){aiReset();AI.docId=d.id}$('#aip').hidden=true;$('#aib').hidden=false;if(resumed)toast('Reprise à la page '+page);
+  $('#viewer').classList.add('show');if(location.hash!=='#lecteur')history.pushState(null,'','#lecteur');$('#vscroll').scrollTop=0;drawLinks();aiOnOpen(d);if(resumed)toast('Reprise à la page '+page);
   if(terms&&terms.length){computeMatches();const i=V.matches.indexOf(page);V.mi=i;showCount()}
   await build(page);
  }catch(e){toast('Impossible d\'ouvrir ce PDF')}
@@ -725,7 +741,7 @@ $('#vgob').onclick=goPage;$('#vgo').onkeydown=e=>{if(e.key==='Enter')goPage()};
 $('#vsearch').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#vsearch').blur();doSearch(1)}};
 $('#vnext').onclick=()=>doSearch(1);$('#vprev').onclick=()=>doSearch(-1);
 $('#vsearch').oninput=()=>{if(V&&!$('#vsearch').value.trim()){V.hl=null;V.matches=[];V.mi=-1;showCount();build(V.cur)}};
-function closeViewer(){if(!V)return;clearTimeout(lpT);if(V.d.lastPage!==V.cur&&V.cur>0){V.d.lastPage=V.cur;S.put(V.d).catch(()=>{})}V.obs&&V.obs.disconnect();V.pdf.destroy();V=null;$('#pages').innerHTML='';$('#viewer').classList.remove('show');$('#aip').hidden=true;$('#aib').hidden=true;if(AI.ctl)AI.ctl.abort();render()}
+function closeViewer(){if(!V)return;clearTimeout(lpT);if(V.d.lastPage!==V.cur&&V.cur>0){V.d.lastPage=V.cur;S.put(V.d).catch(()=>{})}V.obs&&V.obs.disconnect();V.pdf.destroy();V=null;$('#pages').innerHTML='';$('#viewer').classList.remove('show');aiOnClose();render()}
 $('#vback').onclick=()=>{if(location.hash==='#lecteur')history.back();else closeViewer()};
 window.addEventListener('hashchange',()=>{if(location.hash!=='#lecteur')closeViewer()});
 
@@ -1393,12 +1409,31 @@ function linkSuggest(){
 $('#lback').onclick=()=>$('#lnkov').classList.remove('show');
 
 /* ---------- assistant IA (DeepSeek) ---------- */
-const AI={msgs:[],busy:false,nb:false,ctl:null};
+const AI={busy:false,nb:false,ctl:null,gone:false,docId:null};
 const aiGet=(k,d)=>{try{return localStorage.getItem(k)||d}catch(e){return d}};
 function aiSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-function aiMsg(cls,t){const m=document.createElement('div');m.className=cls;m.textContent=t;$('#aim').appendChild(m);$('#aim').scrollTop=1e9;return m}
-function aiPage(){return V?V.cur:0}
-function aiHead(){$('#aipg').textContent=V?'page '+V.cur:''}
+const aiLoad=()=>{try{return JSON.parse(aiGet('aiChats','{}'))||{}}catch(e){return {}}};
+const aiSave=o=>aiSet('aiChats',JSON.stringify(o));
+/* mémoire partagée : tous les documents reliés entre eux (directement ou non) forment un groupe */
+function aiGroup(d){const seen=new Set([d.id]),st=[d];while(st.length){const x=st.pop();for(const y of liveLinks(x))if(!seen.has(y.id)){seen.add(y.id);st.push(y)}}return seen}
+function aiHistory(){if(!V)return [];const all=aiLoad(),ids=aiGroup(V.d);let m=[];for(const id of ids)m=m.concat(all[id]||[]);return m.sort((a,b)=>a.t-b.t).slice(-30)}
+function aiPush(m){const all=aiLoad(),id=V.d.id;all[id]=((all[id]||[]).concat(m)).slice(-40);aiSave(all)}
+function aiClearGroup(){const all=aiLoad();for(const id of aiGroup(V.d))delete all[id];aiSave(all)}
+/* affichage : texte + formules LaTeX (KaTeX) */
+function aiRender(el,t){
+ const re=/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$([^$\n]+?)\$/g;let h='',i=0,m,bold=false;
+ const tg=()=>{bold=!bold;return bold?'<b>':'</b>'};
+ const txt=x=>esc(x).replace(/^#{1,4}[ \t]*(.+)$/gm,'**$1**').replace(/^[ \t]*[-*][ \t]+/gm,'• ').split('**').map((q,k)=>(k?tg():'')+q).join('');
+ const kx=(f,disp)=>{try{if(window.katex)return katex.renderToString(f.trim(),{displayMode:disp,throwOnError:false,strict:'ignore'})}catch(e){}return esc(f)};
+ let prevDisp=false;
+ while((m=re.exec(t))){
+  const disp=m[1]!==undefined||m[2]!==undefined;let before=t.slice(i,m.index);
+  if(prevDisp)before=before.replace(/^\n+/,'');if(disp)before=before.replace(/\n+$/,'');
+  h+=txt(before);const f=m[1]??m[2]??m[3]??m[4];h+=disp?`<span class="kd">${kx(f,true)}</span>`:kx(f,false);i=re.lastIndex;prevDisp=disp;
+ }
+ let rest=t.slice(i);if(prevDisp)rest=rest.replace(/^\n+/,'');h+=txt(rest);if(bold)h+='</b>';
+ el.innerHTML=h;
+}
 async function aiPageText(n){
  if(!V||n<1||n>V.pdf.numPages)return '';
  try{const pg=await V.pdf.getPage(n);const tc=await pg.getTextContent();
@@ -1406,14 +1441,43 @@ async function aiPageText(n){
   return out.replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
  }catch(e){return ''}
 }
+function aiHead(){$('#aipg').textContent=V?V.d.name+' · p. '+V.cur:''}
+function aiAdd(m){
+ const box=$('#aim');
+ if(m.r==='u'){
+  if(m.d){const dd=docs.get(m.d);const c=document.createElement('div');c.className='cap';c.textContent='📄 '+(dd?dd.name:'document')+(m.p?' · p. '+m.p:'');box.appendChild(c)}
+  const e=document.createElement('div');e.className='u';e.textContent=m.c;box.appendChild(e);box.scrollTop=1e9;return e;
+ }
+ const e=document.createElement('div');e.className='a';aiRender(e,m.c);box.appendChild(e);box.scrollTop=1e9;return e;
+}
+function aiNote(cls,t){const e=document.createElement('div');e.className=cls;e.textContent=t;$('#aim').appendChild(e);$('#aim').scrollTop=1e9;return e}
+function aiDrawAll(){
+ $('#aim').innerHTML='';const h=aiHistory();
+ if(!h.length)aiNote('n','Je vois la page que tu lis. Pose-moi une question dessus. Les documents liés partagent la même discussion.');
+ else{let k=h.length;h.forEach(m=>aiAdd(m))}
+}
+function aiPlace(side,yr,anim){
+ const b=$('#aib'),W=innerWidth,H=innerHeight,sz=58;
+ const y=Math.min(H-sz-90,Math.max(70,yr*H));
+ b.style.transition=anim?'':'none';b.style.top=y+'px';b.style.left=(side==='l'?6:W-sz-6)+'px';
+ if(!anim)requestAnimationFrame(()=>b.style.transition='');
+}
+function aiShowBubble(){
+ if(!V||AI.gone||!$('#aip').hidden){$('#aib').hidden=true;return}
+ $('#aib').hidden=false;let pos={s:'r',y:.62};try{pos=JSON.parse(aiGet('aiPos',''))||pos}catch(e){}
+ aiPlace(pos.s,pos.y,false);
+}
+function aiOnOpen(d){
+ AI.docId=d.id;
+ if(!$('#aip').hidden){aiHead();aiDrawAll()}else aiShowBubble();
+}
+function aiOnClose(){$('#aip').hidden=true;$('#aib').hidden=true;AI.gone=false;if(AI.ctl)AI.ctl.abort()}
 function aiOpen(){
  if(!V)return;
  if(!aiGet('aiKey','')){aiSettings(true);return}
- $('#aip').hidden=false;$('#aib').hidden=true;aiHead();
- if(!AI.msgs.length&&!$('#aim').children.length)aiMsg('n','Je vois la page que tu lis. Pose-moi une question dessus.');
+ AI.gone=false;$('#aip').hidden=false;$('#aib').hidden=true;aiHead();aiDrawAll();
 }
-function aiClose(){$('#aip').hidden=true;$('#aib').hidden=!V;if(AI.ctl){AI.ctl.abort()}}
-function aiReset(){AI.msgs=[];$('#aim').innerHTML='';if(AI.ctl)AI.ctl.abort()}
+function aiClose(){$('#aip').hidden=true;if(AI.ctl)AI.ctl.abort();aiShowBubble()}
 function aiSettings(first){
  const bg=$('#sbg'),sh=$('#sheet');const close=()=>bg.classList.remove('show');
  sh.innerHTML=`<h2>Assistant IA</h2>
@@ -1428,42 +1492,71 @@ function aiSettings(first){
 }
 async function aiAsk(text){
  text=(text||'').trim();if(!text||AI.busy||!V)return;
- if(!navigator.onLine){aiMsg('e','Pas d\'internet : l\'assistant a besoin d\'une connexion.');return}
+ if(!navigator.onLine){aiNote('e','Pas d\'internet : l\'assistant a besoin d\'une connexion.');return}
  const key=aiGet('aiKey','');if(!key){aiSettings(true);return}
- AI.busy=true;$('#aisend').disabled=true;aiMsg('u',text);$('#aiq').value='';
- const n=aiPage();let ctx='';
- const pages=AI.nb?[n-1,n,n+1]:[n];
+ AI.busy=true;$('#aisend').disabled=true;
+ if($('#aim .n'))$('#aim .n').remove();
+ const d=V.d,n=V.cur,total=V.pdf.numPages;
+ const um={r:'u',c:text,t:Date.now(),d:d.id,p:n};aiAdd(um);$('#aiq').value='';$('#aiq').style.height='';
+ const hist=aiHistory().filter(m=>m.t<um.t);
+ const typ=document.createElement('div');typ.className='a typ';typ.innerHTML='<i></i><i></i><i></i>';$('#aim').appendChild(typ);$('#aim').scrollTop=1e9;
+ let ctx='';const pages=AI.nb?[n-1,n,n+1]:[n];
  for(const k of pages){const t=await aiPageText(k);if(t)ctx+=`--- Page ${k} ---\n${t.slice(0,6000)}\n`}
- const sys=`Tu es un assistant pour un professeur à domicile en Côte d'Ivoire (programme ivoirien, collège et lycée). Réponds toujours en français, de façon claire, courte et pédagogique. Appuie-toi sur le contenu de la page ci-dessous. Si la réponse n'y est pas, dis-le puis réponds avec tes connaissances en le précisant. Écris les formules en texte simple lisible.\nDocument : « ${V.d.name} ». Page affichée : ${n} sur ${V.pdf.numPages}.\n`+(ctx?`Contenu de la page :\n${ctx}`:'Le texte de cette page est illisible (page scannée ou image) : dis-le si la question en dépend.');
- AI.msgs.push({role:'user',content:text});AI.msgs=AI.msgs.slice(-12);
- const out=aiMsg('a','…');let acc='';AI.ctl=new AbortController();
+ const links=liveLinks(d).map(x=>`« ${x.name} »${typeTag(x)?' ('+typeTag(x)+')':''}`);
+ const sys=`Tu es l'assistant d'un professeur à domicile en Côte d'Ivoire (programme ivoirien, collège et lycée).\nRÈGLES : réponds en français, de façon PRÉCISE et CONCISE : va droit au but, quelques lignes, pas d'introduction ni de conclusion inutile, résolution en étapes courtes numérotées seulement si nécessaire. Écris TOUTES les formules mathématiques et chimiques en LaTeX : $...$ pour une formule dans une phrase, $$...$$ pour une formule seule sur sa ligne. N'utilise aucune autre notation mathématique. Appuie-toi sur la page ci-dessous ; si la réponse n'y est pas, dis-le en une phrase puis réponds avec tes connaissances.\nContexte : document « ${d.name} », page ${n} sur ${total}.`+(links.length?` Documents liés (même discussion partagée) : ${links.join(', ')}.`:'')+` Les questions de l'historique sont préfixées par le document et la page où elles ont été posées.\n`+(ctx?`Contenu de la page affichée :\n${ctx}`:'Le texte de cette page est illisible (scan ou image) : dis-le si la question en dépend.');
+ const lab=m=>m.r==='u'?{role:'user',content:`[${(docs.get(m.d)||{name:'document'}).name}, p. ${m.p||'?'}] ${m.c}`}:{role:'assistant',content:m.c};
+ const msgs=[...hist.slice(-12).map(lab),{role:'user',content:`[${d.name}, p. ${n}] ${text}`}];
+ let out=null,acc='';AI.ctl=new AbortController();
  try{
   const r=await fetch('https://api.deepseek.com/chat/completions',{method:'POST',signal:AI.ctl.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-   body:JSON.stringify({model:aiGet('aiModel','deepseek-chat'),stream:true,messages:[{role:'system',content:sys},...AI.msgs]})});
+   body:JSON.stringify({model:aiGet('aiModel','deepseek-chat'),stream:true,temperature:.3,max_tokens:900,messages:[{role:'system',content:sys},...msgs]})});
   if(!r.ok){
-   out.remove();
-   aiMsg('e',r.status===401?'Clé refusée : vérifie-la dans ⚙.':r.status===402?'Crédit DeepSeek épuisé : recharge ton compte.':r.status===429?'Trop de demandes, réessaie dans un instant.':'Erreur du service ('+r.status+').');
-   AI.msgs.pop();
+   typ.remove();aiNote('e',r.status===401?'Clé refusée : vérifie-la dans ⚙.':r.status===402?'Crédit DeepSeek épuisé : recharge ton compte.':r.status===429?'Trop de demandes, réessaie dans un instant.':'Erreur du service ('+r.status+').');
   }else{
-   const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+   aiPush(um);
+   const rd=r.body.getReader(),dec=new TextDecoder();let buf='',raf=0;
+   const paint=()=>{raf=0;if(out){aiRender(out,acc);$('#aim').scrollTop=1e9}};
    for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
     let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
      if(!line.startsWith('data:'))continue;const j=line.slice(5).trim();if(j==='[DONE]')continue;
-     try{const dl=JSON.parse(j).choices[0].delta.content;if(dl){acc+=dl;out.textContent=acc.replace(/\*\*/g,'');$('#aim').scrollTop=1e9}}catch(e){}}}
-   if(!acc){out.remove();aiMsg('e','Réponse vide, réessaie.');AI.msgs.pop()}else AI.msgs.push({role:'assistant',content:acc});
+     try{const dl=JSON.parse(j).choices[0].delta.content;if(dl){acc+=dl;if(!out){typ.remove();out=document.createElement('div');out.className='a';$('#aim').appendChild(out)}if(!raf)raf=requestAnimationFrame(paint)}}catch(e){}}}
+   if(out){paint();aiPush({r:'a',c:acc,t:Date.now(),d:d.id,p:n})}else{typ.remove();aiNote('e','Réponse vide, réessaie.')}
   }
  }catch(e){
-  if(e.name==='AbortError'){if(!acc)out.remove();AI.msgs.pop();if(acc)AI.msgs.push({role:'assistant',content:acc})}
-  else{out.remove();aiMsg('e','Connexion impossible. Vérifie ton internet.');AI.msgs.pop()}
+  typ.remove();
+  if(e.name==='AbortError'){if(acc){aiPush(um);aiPush({r:'a',c:acc,t:Date.now(),d:d.id,p:n})}}
+  else aiNote('e','Connexion impossible. Vérifie ton internet.');
  }
  AI.busy=false;AI.ctl=null;$('#aisend').disabled=false;
 }
-$('#aib').onclick=aiOpen;$('#aix').onclick=aiClose;$('#aiset').onclick=()=>aiSettings(false);
-$('#aiclr').onclick=aiReset;
+/* bulle déplaçable (style messagerie) */
+(()=>{
+ const b=$('#aib'),del=$('#aidel');let st=null;
+ b.addEventListener('pointerdown',e=>{b.setPointerCapture(e.pointerId);const r=b.getBoundingClientRect();st={x:e.clientX,y:e.clientY,l:r.left,t:r.top,mv:false}});
+ b.addEventListener('pointermove',e=>{
+  if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;
+  if(!st.mv&&Math.hypot(dx,dy)>8){st.mv=true;b.classList.add('drag');del.classList.add('show')}
+  if(st.mv){b.style.transition='none';const x=st.l+dx,y=st.t+dy;b.style.left=x+'px';b.style.top=y+'px';
+   const dr=del.getBoundingClientRect(),cx=x+29,cy=y+29,hot=Math.hypot(cx-(dr.left+31),cy-(dr.top+31))<70;del.classList.toggle('hot',hot);st.hot=hot}
+ });
+ const end=e=>{
+  if(!st)return;const s=st;st=null;b.classList.remove('drag');del.classList.remove('show','hot');
+  if(!s.mv){aiOpen();return}
+  if(s.hot){AI.gone=true;b.hidden=true;toast('Assistant masqué — rouvre-le avec 🔍 → 💬 Assistant IA');return}
+  const r=b.getBoundingClientRect();const side=(r.left+29)<innerWidth/2?'l':'r';const y=r.top/innerHeight;
+  aiSet('aiPos',JSON.stringify({s:side,y}));aiPlace(side,y,true);
+ };
+ b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);
+})();
+$('#vai').onclick=()=>{$('#vtools').hidden=true;AI.gone=false;aiOpen()};
+$('#aix').onclick=aiClose;$('#aiset').onclick=()=>aiSettings(false);
+$('#aiclr').onclick=()=>{if(!V)return;if(AI.ctl)AI.ctl.abort();aiClearGroup();aiDrawAll();toast('Discussion effacée'+(liveLinks(V.d).length?' (documents liés inclus)':''))};
 $('#aisend').onclick=()=>aiAsk($('#aiq').value);
 $('#aiq').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();aiAsk($('#aiq').value)}};
+$('#aiq').oninput=e=>{const t=e.target;t.style.height='auto';t.style.height=Math.min(96,t.scrollHeight)+'px'};
 $('#aip').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>aiAsk(b.dataset.q));
 $('#ainb').onclick=()=>{AI.nb=!AI.nb;$('#ainb').textContent='Pages voisines : '+(AI.nb?'oui':'non');$('#ainb').classList.toggle('on',AI.nb)};
+window.addEventListener('resize',()=>{if(!$('#aib').hidden)aiShowBubble()});
 if(window.visualViewport){const f=()=>{const v=visualViewport;$('#aip').style.bottom=Math.max(0,innerHeight-v.height-v.offsetTop)+'px'};visualViewport.addEventListener('resize',f);visualViewport.addEventListener('scroll',f)}
 
 /* ---------- sauvegarde / restauration ---------- */
@@ -1539,7 +1632,7 @@ function backupSheet(){
    <button class="btn" id="ba">Étiqueter automatiquement les documents sans étiquette</button>
    <button class="btn" id="bu">Mettre à jour l'appli (internet requis)</button>
    <button class="btn" id="bc">Fermer</button>
-  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 21</p>`;
+  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 22</p>`;
  const close=()=>bg.classList.remove('show');
  $('#bx').onclick=()=>{close();doExport(false)};
  if(canShare)$('#bs').onclick=()=>{close();doExport(true)};
