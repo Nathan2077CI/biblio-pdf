@@ -144,7 +144,7 @@ body.vsea #q,body.vsea .bar,body.vsea #chips,body.vsea #res{display:none}
 .sheet{background:var(--card);width:100%;max-width:760px;margin:0 auto;border-radius:18px 18px 0 0;padding:16px;max-height:88vh;overflow:auto}
 .sheet h2{margin:0 0 10px;font-size:17px}
 .sheet label{font-size:13px;color:var(--mut);display:block;margin:12px 0 4px}
-.sheet input[type=text]{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:16px}
+.sheet input[type=text],.sheet input[type=password]{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:16px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .btn{border:1px solid var(--bd);background:var(--card);border-radius:10px;padding:11px 16px;font-weight:600}
 .btn.p{background:var(--ac);color:var(--onac);border-color:var(--ac)}
@@ -274,7 +274,7 @@ main{padding-top:14px}
   <div class="aip" id="aip" hidden>
    <div class="aih"><img src="icons/icon-192.png" alt=""><div class="tt"><b>Assistant</b><span id="aipg"></span></div><button class="ib" id="aiset" aria-label="Réglages">⚙</button><button class="ib" id="aiclr" aria-label="Effacer la discussion">🗑</button><button class="ib" id="aix" aria-label="Réduire">✕</button></div>
    <div class="aim" id="aim"></div>
-   <div class="aic"><button class="chip" data-q="Explique cette page simplement.">Explique cette page</button><button class="chip" data-q="Résume cette page en 5 points.">Résumé</button><button class="chip" data-q="Fais un schéma clair de ce qui est expliqué sur cette page.">Schéma</button><button class="chip" data-q="Propose 3 exercices avec corrigé sur cette page.">Exercices</button><button class="chip" id="ainb">Pages voisines : non</button></div>
+   <div class="aic"><button class="chip" id="aivis">👁 Voir la page : non</button><button class="chip" data-q="Explique la figure de cette page en détail." data-vis="1">Explique la figure</button><button class="chip" data-q="Explique cette page simplement.">Explique cette page</button><button class="chip" data-q="Résume cette page en 5 points.">Résumé</button><button class="chip" data-q="Fais un schéma clair de ce qui est expliqué sur cette page.">Schéma</button><button class="chip" data-q="Propose 3 exercices avec corrigé sur cette page.">Exercices</button><button class="chip" id="ainb">Pages voisines : non</button></div>
    <div class="aif"><textarea id="aiq" rows="1" placeholder="Message…"></textarea><button class="snd" id="aisend" aria-label="Envoyer">➤</button></div>
   </div>
   <div class="vl" id="vlbar" hidden><button class="vlb" id="vlb" aria-haspopup="true"></button><div class="vlm" id="vlm" hidden></div></div>
@@ -1426,7 +1426,7 @@ function linkSuggest(){
 $('#lback').onclick=()=>$('#lnkov').classList.remove('show');
 
 /* ---------- assistant IA (DeepSeek) ---------- */
-const AI={busy:false,nb:false,ctl:null,gone:false,docId:null};
+const AI={vis:false,busy:false,nb:false,ctl:null,gone:false,docId:null};
 const aiGet=(k,d)=>{try{return localStorage.getItem(k)||d}catch(e){return d}};
 function aiSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 const aiLoad=()=>{try{return JSON.parse(aiGet('aiChats','{}'))||{}}catch(e){return {}}};
@@ -1502,7 +1502,7 @@ function aiHead(){$('#aipg').textContent=V?V.d.name+' · p. '+V.cur:''}
 function aiAdd(m){
  const box=$('#aim');
  if(m.r==='u'){
-  if(m.d){const dd=docs.get(m.d);const c=document.createElement('div');c.className='cap';c.textContent='📄 '+(dd?dd.name:'document')+(m.p?' · p. '+m.p:'');box.appendChild(c)}
+  if(m.d){const dd=docs.get(m.d);const c=document.createElement('div');c.className='cap';c.textContent='📄 '+(dd?dd.name:'document')+(m.p?' · p. '+m.p:'')+(m.v?' · 👁':'');box.appendChild(c)}
   const e=document.createElement('div');e.className='u';e.textContent=m.c;box.appendChild(e);box.scrollTop=1e9;return e;
  }
  const e=document.createElement('div');e.className='a';aiRender(e,m.c);box.appendChild(e);box.scrollTop=1e9;return e;
@@ -1535,26 +1535,73 @@ function aiOpen(){
  AI.gone=false;$('#aip').hidden=false;$('#aib').hidden=true;aiHead();aiDrawAll();if(window.visualViewport)visualViewport.dispatchEvent(new Event('resize'));
 }
 function aiClose(){$('#aip').hidden=true;if(AI.ctl)AI.ctl.abort();aiShowBubble()}
+const VP={gemini:{n:'Gemini (Google)',m:'gemini-2.5-flash',h:'aistudio.google.com → Get API key'},claude:{n:'Claude (Anthropic)',m:'claude-sonnet-5-5',h:'console.anthropic.com → API keys'},openai:{n:'OpenAI ou compatible',m:'gpt-4o',h:'platform.openai.com → API keys'}};
 function aiSettings(first){
  const bg=$('#sbg'),sh=$('#sheet');const close=()=>bg.classList.remove('show');
+ const vp=aiGet('aiVProv','gemini');
  sh.innerHTML=`<h2>Assistant IA</h2>
-  <p style="font-size:14px;margin:0 0 8px">L'assistant a besoin d'internet et d'une <b>clé d'accès DeepSeek</b> (à créer sur platform.deepseek.com → API keys, avec un peu de crédit). La clé reste uniquement sur ce téléphone.</p>
-  <p class="meta" style="font-size:13px;margin:0 0 10px">⚠ Quand tu poses une question, le <b>texte de la page affichée</b> est envoyé à DeepSeek pour obtenir la réponse. Rien n'est envoyé tant que tu ne poses pas de question.</p>
-  <label>Clé d'accès</label><input type="password" id="aik" placeholder="sk-…" value="${esc(aiGet('aiKey',''))}" autocomplete="off">
+  <p style="font-size:14px;margin:0 0 8px"><b>1. Texte (DeepSeek)</b> : réponses rapides et économiques à partir du texte de la page. Clé à créer sur platform.deepseek.com → API keys, avec un peu de crédit.</p>
+  <label>Clé DeepSeek</label><input type="password" id="aik" placeholder="sk-…" value="${esc(aiGet('aiKey',''))}" autocomplete="off">
   <label>Modèle</label><input type="text" id="aim2" value="${esc(aiGet('aiModel','deepseek-chat'))}">
+  <p style="font-size:14px;margin:18px 0 6px"><b>2. 👁 Voir la page</b> (facultatif) : un second service qui lit les <b>images</b> pour comprendre les figures. Utilisé seulement quand « Voir la page » est activé.</p>
+  <label>Service</label><select id="avp" style="width:100%;padding:11px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:16px">${Object.keys(VP).map(k=>`<option value="${k}"${k===vp?' selected':''}>${VP[k].n}</option>`).join('')}</select>
+  <p class="meta" id="avh" style="font-size:12.5px;margin:4px 0 0"></p>
+  <label>Clé</label><input type="password" id="avk" value="${esc(aiGet('aiVKey',''))}" autocomplete="off">
+  <label>Modèle</label><input type="text" id="avm" value="${esc(aiGet('aiVModel',''))}">
+  <div id="avb" style="display:none"><label>Adresse de l'API (facultatif)</label><input type="text" id="avu" value="${esc(aiGet('aiVBase','https://api.openai.com/v1'))}"></div>
+  <p class="meta" style="font-size:13px;margin:12px 0 0">⚠ Les clés restent uniquement sur ce téléphone. À chaque question, le <b>texte de la page</b> est envoyé à DeepSeek ; avec « Voir la page », l'<b>image de la page</b> est aussi envoyée au second service. Rien n'est envoyé tant que tu ne poses pas de question.</p>
   <div class="acts"><button class="btn" id="aicl">Annuler</button><span class="sp"></span><button class="btn p" id="aiok">Enregistrer</button></div>`;
+ const sync=()=>{const k=$('#avp').value;$('#avh').textContent='Clé : '+VP[k].h;$('#avm').placeholder=VP[k].m;$('#avb').style.display=k==='openai'?'block':'none'};
+ $('#avp').onchange=sync;sync();
  $('#aicl').onclick=close;
- $('#aiok').onclick=()=>{aiSet('aiKey',$('#aik').value.trim());aiSet('aiModel',$('#aim2').value.trim()||'deepseek-chat');close();if(first&&aiGet('aiKey',''))aiOpen()};
+ $('#aiok').onclick=()=>{aiSet('aiKey',$('#aik').value.trim());aiSet('aiModel',$('#aim2').value.trim()||'deepseek-chat');
+  aiSet('aiVProv',$('#avp').value);aiSet('aiVKey',$('#avk').value.trim());aiSet('aiVModel',$('#avm').value.trim());aiSet('aiVBase',$('#avu').value.trim()||'https://api.openai.com/v1');
+  close();if(first==='vision'){if(aiGet('aiVKey',''))aiSetVis(true)}else if(first&&aiGet('aiKey',''))aiOpen()};
  bg.onclick=e=>{if(e.target===bg)close()};bg.classList.add('show');
+}
+function aiSetVis(on){AI.vis=on;$('#aivis').textContent='👁 Voir la page : '+(on?'oui':'non');$('#aivis').classList.toggle('on',on)}
+async function aiPageImage(n){
+ const pg=await V.pdf.getPage(n);const v1=pg.getViewport({scale:1});const sc=Math.min(1600/v1.width,2000/v1.height,3);const vp=pg.getViewport({scale:sc});
+ const cv=document.createElement('canvas');cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
+ const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);await pg.render({canvasContext:g,viewport:vp}).promise;
+ return cv.toDataURL('image/jpeg',.85).split(',')[1];
+}
+/* historique -> alternance user/assistant valide pour tous les services */
+function aiNorm(list){const o=[];for(const m of list){if(!o.length&&m.role!=='user')continue;if(o.length&&o[o.length-1].role===m.role)o[o.length-1].content+='\n\n'+m.content;else o.push({...m})}return o}
+function aiReq(vis,sys,msgs,img){
+ if(!vis){
+  return {name:'DeepSeek',url:'https://api.deepseek.com/chat/completions',headers:{'Content-Type':'application/json','Authorization':'Bearer '+aiGet('aiKey','')},
+   body:{model:aiGet('aiModel','deepseek-chat'),stream:true,temperature:.3,max_tokens:2200,messages:[{role:'system',content:sys},...msgs]},
+   x:j=>j.choices&&j.choices[0]&&j.choices[0].delta&&j.choices[0].delta.content||''};
+ }
+ const pv=aiGet('aiVProv','gemini'),key=aiGet('aiVKey',''),model=aiGet('aiVModel','')||VP[pv].m,last=msgs.length-1;
+ if(pv==='gemini'){
+  return {name:'Gemini',url:`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,headers:{'Content-Type':'application/json','x-goog-api-key':key},
+   body:{systemInstruction:{parts:[{text:sys}]},generationConfig:{temperature:.3,maxOutputTokens:2200},
+    contents:msgs.map((m,i)=>({role:m.role==='assistant'?'model':'user',parts:i===last?[{text:m.content},{inline_data:{mime_type:'image/jpeg',data:img}}]:[{text:m.content}]}))},
+   x:j=>((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('')};
+ }
+ if(pv==='claude'){
+  return {name:'Claude',url:'https://api.anthropic.com/v1/messages',headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+   body:{model,max_tokens:2200,temperature:.3,stream:true,system:sys,
+    messages:msgs.map((m,i)=>i===last?{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:img}},{type:'text',text:m.content}]}:m)},
+   x:j=>j.type==='content_block_delta'&&j.delta&&j.delta.text||''};
+ }
+ const base=(aiGet('aiVBase','https://api.openai.com/v1')||'').replace(/\/+$/,'');
+ return {name:'OpenAI',url:base+'/chat/completions',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+  body:{model,stream:true,temperature:.3,max_tokens:2200,messages:[{role:'system',content:sys},...msgs.map((m,i)=>i===last?{role:'user',content:[{type:'text',text:m.content},{type:'image_url',image_url:{url:'data:image/jpeg;base64,'+img}}]}:m)]},
+  x:j=>j.choices&&j.choices[0]&&j.choices[0].delta&&j.choices[0].delta.content||''};
 }
 async function aiAsk(text){
  text=(text||'').trim();if(!text||AI.busy||!V)return;
  if(!navigator.onLine){aiNote('e','Pas d\'internet : l\'assistant a besoin d\'une connexion.');return}
- const key=aiGet('aiKey','');if(!key){aiSettings(true);return}
+ const vis=!!AI.vis;
+ if(vis&&!aiGet('aiVKey','')){aiSettings('vision');return}
+ if(!vis&&!aiGet('aiKey','')){aiSettings(true);return}
  AI.busy=true;$('#aisend').disabled=true;
  if($('#aim .n'))$('#aim .n').remove();
  const d=V.d,n=V.cur,total=V.pdf.numPages;
- const um={r:'u',c:text,t:Date.now(),d:d.id,p:n};aiAdd(um);$('#aiq').value='';$('#aiq').style.height='';
+ const um={r:'u',c:text,t:Date.now(),d:d.id,p:n,v:vis?1:0};aiAdd(um);$('#aiq').value='';$('#aiq').style.height='';
  const hist=aiHistory().filter(m=>m.t<um.t);
  const typ=document.createElement('div');typ.className='a typ';typ.innerHTML='<i></i><i></i><i></i>';$('#aim').appendChild(typ);$('#aim').scrollTop=1e9;
  let ctx='';const pages=AI.nb?[n-1,n,n+1]:[n];
@@ -1562,13 +1609,16 @@ async function aiAsk(text){
  const links=liveLinks(d).map(x=>`« ${x.name} »${typeTag(x)?' ('+typeTag(x)+')':''}`);
  const sys=`Tu es l'assistant d'un professeur à domicile en Côte d'Ivoire (programme ivoirien, collège et lycée).\nRÈGLES : réponds en français, de façon PRÉCISE et CONCISE : va droit au but, quelques lignes, pas d'introduction ni de conclusion inutile, résolution en étapes courtes numérotées seulement si nécessaire. Écris TOUTES les formules mathématiques et chimiques en LaTeX : $...$ pour une formule dans une phrase, $$...$$ pour une formule seule sur sa ligne. N'utilise aucune autre notation mathématique. SCHÉMAS : quand une figure aide vraiment (figure géométrique, repère et courbe, circuit électrique, schéma de cellule ou d'expérience, bilan de forces), dessine-la en SVG dans un bloc \`\`\`svg ... \`\`\` : <svg viewBox="0 0 320 220">, traits noirs de 2, fond transparent, textes en font-size 13 avec caractères Unicode simples (pas de LaTeX dans le SVG), points et grandeurs étiquetés, schéma sobre et lisible, aucun script ni image. Ajoute au plus une phrase d'explication. Appuie-toi sur la page ci-dessous ; si la réponse n'y est pas, dis-le en une phrase puis réponds avec tes connaissances.\nContexte : document « ${d.name} », page ${n} sur ${total}.`+(links.length?` Documents liés (même discussion partagée) : ${links.join(', ')}.`:'')+` Les questions de l'historique sont préfixées par le document et la page où elles ont été posées.\n`+(ctx?`Contenu de la page affichée :\n${ctx}`:'Le texte de cette page est illisible (scan ou image) : dis-le si la question en dépend.');
  const lab=m=>m.r==='u'?{role:'user',content:`[${(docs.get(m.d)||{name:'document'}).name}, p. ${m.p||'?'}] ${m.c}`}:{role:'assistant',content:m.c};
- const msgs=[...hist.slice(-12).map(lab),{role:'user',content:`[${d.name}, p. ${n}] ${text}`}];
+ let msgs=[...hist.slice(-12).map(lab),{role:'user',content:`[${d.name}, p. ${n}] ${text}`}];
+ if(vis)msgs=aiNorm(msgs);
  let out=null,acc='';AI.ctl=new AbortController();
  try{
-  const r=await fetch('https://api.deepseek.com/chat/completions',{method:'POST',signal:AI.ctl.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-   body:JSON.stringify({model:aiGet('aiModel','deepseek-chat'),stream:true,temperature:.3,max_tokens:2200,messages:[{role:'system',content:sys},...msgs]})});
+  let img=null;if(vis){try{img=await aiPageImage(n)}catch(e){typ.remove();aiNote('e','Impossible de préparer l\'image de la page.');AI.busy=false;AI.ctl=null;$('#aisend').disabled=false;return}}
+  const rq=aiReq(vis,vis?sys+"\nUne IMAGE de la page affichée est jointe à la dernière question : examine attentivement les figures, schémas, circuits, courbes et leurs légendes. Si une valeur ou un détail n'est pas lisible avec certitude, dis-le au lieu de l'inventer.":sys,msgs,img);
+  const r=await fetch(rq.url,{method:'POST',signal:AI.ctl.signal,headers:rq.headers,body:JSON.stringify(rq.body)});
   if(!r.ok){
-   typ.remove();aiNote('e',r.status===401?'Clé refusée : vérifie-la dans ⚙.':r.status===402?'Crédit DeepSeek épuisé : recharge ton compte.':r.status===429?'Trop de demandes, réessaie dans un instant.':'Erreur du service ('+r.status+').');
+   let det='';try{const j=await r.json();det=(j.error&&(j.error.message||j.error))||j.message||''}catch(e){}det=String(det).slice(0,140);
+   typ.remove();aiNote('e',(r.status===401||r.status===403?'Clé refusée par '+rq.name+' : vérifie-la dans ⚙.':r.status===402?'Crédit '+rq.name+' épuisé : recharge ton compte.':r.status===429?'Trop de demandes ou quota atteint ('+rq.name+'), réessaie dans un instant.':'Erreur '+rq.name+' ('+r.status+').')+(det&&r.status!==401?' '+det:''));
   }else{
    aiPush(um);
    const rd=r.body.getReader(),dec=new TextDecoder();let buf='',raf=0;
@@ -1576,7 +1626,7 @@ async function aiAsk(text){
    for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
     let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
      if(!line.startsWith('data:'))continue;const j=line.slice(5).trim();if(j==='[DONE]')continue;
-     try{const dl=JSON.parse(j).choices[0].delta.content;if(dl){acc+=dl;if(!out){typ.remove();out=document.createElement('div');out.className='a';$('#aim').appendChild(out)}if(!raf)raf=requestAnimationFrame(paint)}}catch(e){}}}
+     try{const dl=rq.x(JSON.parse(j));if(dl){acc+=dl;if(!out){typ.remove();out=document.createElement('div');out.className='a';$('#aim').appendChild(out)}if(!raf)raf=requestAnimationFrame(paint)}}catch(e){}}}
    if(out){paint();aiPush({r:'a',c:acc,t:Date.now(),d:d.id,p:n})}else{typ.remove();aiNote('e','Réponse vide, réessaie.')}
   }
  }catch(e){
@@ -1617,7 +1667,8 @@ $('#aiclr').onclick=()=>{if(!V)return;if(AI.ctl)AI.ctl.abort();aiClearGroup();ai
 $('#aisend').onclick=()=>aiAsk($('#aiq').value);
 $('#aiq').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();aiAsk($('#aiq').value)}};
 $('#aiq').oninput=e=>{const t=e.target;t.style.height='auto';t.style.height=Math.min(96,t.scrollHeight)+'px'};
-$('#aip').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>aiAsk(b.dataset.q));
+$('#aip').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{if(b.dataset.vis&&!AI.vis){if(!aiGet('aiVKey','')){aiSettings('vision');return}aiSetVis(true)}aiAsk(b.dataset.q)});
+$('#aivis').onclick=()=>{if(!AI.vis&&!aiGet('aiVKey','')){aiSettings('vision');return}aiSetVis(!AI.vis)};
 $('#ainb').onclick=()=>{AI.nb=!AI.nb;$('#ainb').textContent='Pages voisines : '+(AI.nb?'oui':'non');$('#ainb').classList.toggle('on',AI.nb)};
 window.addEventListener('resize',()=>{if(!$('#aib').hidden)aiShowBubble()});
 if(window.visualViewport){const f=()=>{const v=visualViewport,a=$('#aip');a.style.bottom=Math.max(0,innerHeight-v.height-v.offsetTop)+'px';a.style.height=Math.min(innerHeight*.93,v.height-6)+'px';a.style.maxHeight='none'};visualViewport.addEventListener('resize',f);visualViewport.addEventListener('scroll',f)}
@@ -1732,7 +1783,7 @@ function backupSheet(){
    <button class="btn" id="ba">Étiqueter automatiquement les documents sans étiquette</button>
    <button class="btn" id="bu">Mettre à jour l'appli (internet requis)</button>
    <button class="btn" id="bc">Fermer</button>
-  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 26</p>`;
+  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 27</p>`;
  const close=()=>bg.classList.remove('show');
  $('#bx').onclick=()=>{close();doExport(false)};
  if(canShare)$('#bs').onclick=()=>{close();doExport(true)};
