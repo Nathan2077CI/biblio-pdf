@@ -312,6 +312,27 @@ main{padding-bottom:170px}
 .prow em{margin-left:auto;color:var(--mut);font-style:normal;font-size:20px}
 .pop svg,.prow svg{width:20px;height:20px}
 .tbtn{flex:none;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:var(--ong);display:grid;place-items:center}.tbtn svg{width:22px;height:22px}
+
+/* outils du lecteur : panneau compact flottant */
+#vtbg{position:absolute;left:0;right:0;bottom:0;top:56px;z-index:8;background:rgba(20,14,8,.35)}
+#vtools{position:absolute;left:8px;right:8px;top:60px;z-index:9;max-height:calc(100% - 76px);overflow:auto;border-radius:18px;border:1px solid var(--bd);box-shadow:0 14px 36px rgba(0,0,0,.35);padding:6px 12px 12px;display:flex;flex-direction:column;gap:8px}
+#vtools .vtt{display:flex;align-items:center;justify-content:space-between}
+#vtools .vtt b{font:700 16px Fraunces,Georgia,serif;color:var(--gr)}
+@media(prefers-color-scheme:dark){#vtools .vtt b{color:#9ad8b8}}
+html[data-th=night] #vtools .vtt b{color:#9ad8b8}html[data-th=day] #vtools .vtt b{color:var(--gr)}
+#vtools .vtt .ib{width:36px;height:36px;color:var(--tx);background:var(--gr2);border-radius:50%}
+#vtools .row{gap:6px}
+#vtools .vgz .btn{padding:8px 12px;min-width:0}
+#vtools .vgz input{flex:0 0 84px;width:84px;padding:8px 10px}
+#vtools .vgz .sp{flex:1}
+#vtools #zlab{min-width:46px;text-align:center;font-size:13px}
+.vacts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.vacts button{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--bd);background:var(--bg);border-radius:12px;padding:8px 2px;font-size:12px;font-weight:600}
+.vacts button span{font-size:20px;line-height:1.2}
+#vtools #vmodes .chip{flex:1;padding:6px 4px;min-height:32px;font-size:13px}
+#vtools .vlum{align-items:center}#vtools .vlum .meta{font-size:13px;white-space:nowrap}
+.vbmh{font-weight:600;font-size:14px;margin-top:2px}
+#vbml{max-height:110px;overflow:auto}
 </style>
 </head>
 <body>
@@ -355,19 +376,16 @@ main{padding-bottom:170px}
    <div class="aif"><textarea id="aiq" rows="1" placeholder="Message…"></textarea><button class="snd" id="aisend" aria-label="Envoyer">➤</button></div>
   </div>
   <div class="vl" id="vlbar" hidden><button class="vlb" id="vlb" aria-haspopup="true"></button><div class="vlm" id="vlm" hidden></div></div>
+  <div id="vtbg" hidden></div>
   <div class="vt" id="vtools" hidden>
-    <div class="row"><input type="number" id="vgo" inputmode="numeric" min="1" placeholder="Aller à la page n°"><button class="btn" id="vgob">Aller</button></div>
-    <div class="row" style="margin-top:6px"><input type="search" id="vsearch" placeholder="Chercher dans ce document" autocomplete="off"><button class="ib" id="vprev" aria-label="Page précédente trouvée">▲</button><button class="ib" id="vnext" aria-label="Page suivante trouvée">▼</button></div>
-    <div class="meta" id="vcnt" style="font-size:13px;margin-top:4px"></div>
-    <div class="row" style="margin-top:8px;gap:8px"><button class="btn" id="zout" aria-label="Zoom moins">−</button><span class="meta" id="zlab" style="flex:1;text-align:center;font-size:14px"></span><button class="btn" id="zin" aria-label="Zoom plus">＋</button></div>
-    <button class="btn" id="vai" style="width:100%;margin-top:8px">💬 Assistant IA</button>
-    <button class="btn" id="vlinks" style="width:100%;margin-top:8px">🔗 Gérer les documents liés…</button>
-    <button class="btn" id="vsea" style="width:100%;margin-top:8px">📅 Ajouter à une séance…</button>
-    <button class="btn" id="vshare" style="width:100%;margin-top:8px">📤 Partager des pages de ce document…</button>
-    <div style="margin-top:12px;font-weight:600;font-size:14px">Affichage</div>
-    <div class="row" id="vmodes" style="gap:6px;margin-top:6px"><button class="chip" data-vm="day">☀️ Jour</button><button class="chip" data-vm="sepia">📜 Sépia</button><button class="chip" data-vm="night">🌙 Nuit</button><button class="chip" data-vm="auto">Auto</button></div>
-    <div class="row" style="margin-top:6px;gap:10px"><span class="meta" style="font-size:13px;white-space:nowrap">Luminosité</span><input type="range" id="vdim" min="30" max="100" value="100" aria-label="Luminosité des pages"></div>
-    <div style="margin-top:12px;font-weight:600;font-size:14px">🔖 Marque-pages</div><div id="vbml"></div>
+    <div class="vtt"><b>Outils</b><button class="ib" id="vtx" aria-label="Fermer les outils">✕</button></div>
+    <div class="row"><input type="search" id="vsearch" placeholder="Chercher dans ce document" autocomplete="off"><button class="ib" id="vprev" aria-label="Résultat précédent">▲</button><button class="ib" id="vnext" aria-label="Résultat suivant">▼</button></div>
+    <div class="meta" id="vcnt" style="font-size:13px"></div>
+    <div class="row vgz"><input type="number" id="vgo" inputmode="numeric" min="1" placeholder="Page n°"><button class="btn" id="vgob">Aller</button><span class="sp"></span><button class="btn" id="zout" aria-label="Zoom moins">−</button><span class="meta" id="zlab"></span><button class="btn" id="zin" aria-label="Zoom plus">＋</button></div>
+    <div class="vacts"><button id="vai"><span>💬</span>Assistant</button><button id="vlinks"><span>🔗</span>Liens</button><button id="vsea"><span>📅</span>Séance</button><button id="vshare"><span>📤</span>Partager</button></div>
+    <div class="row" id="vmodes"><button class="chip" data-vm="day">☀️ Jour</button><button class="chip" data-vm="sepia">📜 Sépia</button><button class="chip" data-vm="night">🌙 Nuit</button><button class="chip" data-vm="auto">Auto</button></div>
+    <div class="row vlum"><span class="meta">Luminosité</span><input type="range" id="vdim" min="30" max="100" value="100" aria-label="Luminosité des pages"></div>
+    <div class="vbmh">🔖 Marque-pages</div><div id="vbml"></div>
   </div>
   <div id="vscroll"><div id="pages"></div></div>
   <div class="vb" style="display:flex;align-items:center;gap:8px"><button class="ib" id="vnight" aria-label="Mode nuit" style="width:44px;flex:none">🌙</button><input type="range" id="vslide" min="1" max="1" value="1" aria-label="Défiler les pages"></div>
@@ -1930,7 +1948,7 @@ function backupSheet(){
    <button class="btn" id="bai">Assistant IA : clés et modèles</button>
    <button class="btn" id="bu">Mettre à jour l'appli (internet requis)</button>
    <button class="btn" id="bc">Fermer</button>
-  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 29</p>`;
+  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 30</p>`;
  const close=()=>bg.classList.remove('show');
  $('#bx').onclick=()=>{close();doExport(false)};
  if(canShare)$('#bs').onclick=()=>{close();doExport(true)};
@@ -1960,6 +1978,18 @@ $('#bfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)import
  const paint=()=>{const n=eff()==='night';$('#theme').innerHTML=n?sun:moon;$('#theme').setAttribute('aria-label',n?'Passer en mode jour':'Passer en mode nuit');if(meta)meta.content=n?'#17402f':'#1f5c46'};
  $('#theme').onclick=()=>{const t=eff()==='night'?'day':'night';document.documentElement.dataset.th=t;try{localStorage.setItem('theme',t)}catch(e){}paint();toast(t==='night'?'Mode nuit':'Mode jour')};
  if(mq&&mq.addEventListener)mq.addEventListener('change',paint);paint();
+})();
+
+
+/* fermeture des outils : bouton ✕, toucher à côté, ou retour */
+(()=>{const t=$('#vtools'),bgv=$('#vtbg');
+ const sync=()=>{bgv.hidden=t.hidden;if(!t.hidden){const h=document.querySelector('#viewer .vh');const top=h?h.offsetHeight:56;bgv.style.top=top+'px';t.style.top=(top+4)+'px'}};
+ new MutationObserver(sync).observe(t,{attributes:true,attributeFilter:['hidden']});
+ const close=()=>{t.hidden=true};
+ $('#vtx').onclick=close;bgv.onclick=close;
+ $('#vgob').addEventListener('click',close);$('#vgo').addEventListener('keydown',e=>{if(e.key==='Enter')close()});
+ $('#vshare').addEventListener('click',close);$('#vsea').addEventListener('click',close);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!t.hidden)close()});
 })();
 
 /* ---------- hors-ligne ---------- */
