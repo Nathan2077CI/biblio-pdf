@@ -60,6 +60,8 @@ body.vsea #q,body.vsea .bar,body.vsea #chips,body.vsea #res{display:none}
 .selbar{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--card);border-top:1px solid var(--bd);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .selbar .btn{flex:1 1 28%;max-width:none}
 .vl{position:relative;padding:5px 10px;background:var(--card);border-bottom:1px solid var(--bd);z-index:5}.vlb{display:inline-flex;align-items:center;gap:6px;background:transparent;border:1px solid var(--bd);border-radius:999px;padding:5px 12px;color:var(--ac);font:inherit;font-size:14px;font-weight:600}.vlb i{font-style:normal;font-size:11px;opacity:.8}.vlm{position:absolute;left:10px;right:10px;top:100%;margin-top:4px;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.45);max-height:50vh;overflow:auto}.vlm button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--bd);padding:12px;color:inherit;font:inherit;font-size:15px}.vlm button:last-child{border-bottom:0}.vlm span{flex:1;word-break:break-word}.vlm em{font-style:normal;font-size:11px;font-weight:600;color:var(--ac);border:1px solid var(--ac);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.bkb{display:flex;flex-direction:column;gap:8px;background:var(--ac2);border-radius:16px;padding:12px 14px;margin-bottom:12px;box-shadow:var(--sh)}
+.bkb b{font:700 15px Georgia,serif}.bkb span{font-size:13.5px;color:var(--mut)}.bkb .row{gap:8px;flex-wrap:nowrap}.bkb .btn{padding:9px 14px;flex:1}
 .rec{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;-webkit-overflow-scrolling:touch}.rec button{flex:0 0 150px;text-align:left;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;color:inherit;font:inherit}.rec b{display:block;font-size:14px;max-height:3.9em;overflow:hidden;word-break:break-word}.rec .meta{font-size:12px;margin-top:4px}.rech{font-weight:600;font-size:14px;margin:4px 0 6px}
 /* assistant (style messagerie) */
 .aib{position:fixed;left:0;top:0;z-index:6;width:58px;height:58px;border-radius:50%;padding:0;border:3px solid #fff;background:var(--gr);box-shadow:0 6px 18px rgba(0,0,0,.45);touch-action:none;overflow:visible;transition:left .22s cubic-bezier(.2,.9,.3,1),transform .15s}
@@ -566,6 +568,7 @@ function render(){
  if(pend.length>=2)h=`<button class="btn" id="ocrall" style="width:100%;margin-bottom:10px">Reconnaître le texte des ${pend.length} documents scannés</button>`+h;
  if(!q&&!filters.size&&!selMode&&!pick){const rc=[...docs.values()].filter(d=>d.lastOpen&&!d.error).sort((a,b)=>b.lastOpen-a.lastOpen).slice(0,8);
   if(rc.length)h=`<div class="rech">🕘 Récemment ouverts</div><div class="rec">${rc.map(d=>`<button class="s-${subj(d)[0]}" data-rid="${d.id}">${d.thumb?`<img class="rt" src="${d.thumb}" alt="">`:''}<b>${esc(d.name)}</b><div class="meta">${d.lastPage>1?'p. '+d.lastPage+(d.pages?' / '+d.pages:''):'Début'} · ${fmtDate(d.lastOpen)}</div></button>`).join('')}</div>`+h}
+ if(!q&&!filters.size&&!selMode&&!pick){const due=bkDue();if(due&&Date.now()-bkSnooze()>2*864e5)h=`<div class="bkb"><b>💾 Pense à sauvegarder</b><span>${due.why} Tes documents ne sont que sur ce téléphone : envoie la sauvegarde vers Drive ou WhatsApp.</span><div class="row"><button class="btn p" data-bk="now">Sauvegarder</button><button class="btn" data-bk="later">Plus tard</button></div></div>`+h}
  $('#list').innerHTML=h;
  thWatch();
 }
@@ -575,6 +578,7 @@ $('#chips').onclick=e=>{if(e.target.closest('[data-clear]')){filters.clear();ren
 $('#list').onclick=async e=>{
  if(view==='sea'){seaListClick(e);return}
  if(selMode){const c=e.target.closest('.card');if(c){const id=c.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);render()}return}
+ const bk=e.target.closest('[data-bk]');if(bk){if(bk.dataset.bk==='later'){try{localStorage.setItem('bkSnooze',Date.now())}catch(x){}render()}else{const can=!!(navigator.canShare&&navigator.canShare({files:[new File([''],'a.biblio',{type:'application/octet-stream'})]}));await doExport(can);render()}return}
  if(e.target.closest('#ocrall')){ocrAdd([...docs.values()].filter(d=>d.pages!=null&&!d.hasText&&!d.error).map(d=>d.id));return}
  const rb=e.target.closest('[data-rid]');if(rb){const d2=docs.get(rb.dataset.rid);if(d2)openViewer(d2,0,[]);return}
  const lk=e.target.closest('[data-lid]');if(lk){const d2=docs.get(lk.dataset.lid);if(d2)openViewer(d2,0,[]);return}
@@ -1649,7 +1653,16 @@ async function thPump(){
 /* ---------- sauvegarde / restauration ---------- */
 const MAGIC=new TextEncoder().encode('BIBLIOPDF1\n');
 const lastBk=()=>{try{return +localStorage.getItem('lastBackup')||0}catch(e){return 0}};
-function dotUpdate(){const t=lastBk();$('#dot').hidden=!(docs.size&&(Date.now()-t>14*864e5))}
+const bkSnooze=()=>{try{return +localStorage.getItem('bkSnooze')||0}catch(e){return 0}};
+/* sauvegarde à faire ? renvoie null ou {txt,why} */
+function bkDue(){
+ if(!docs.size)return null;const t=lastBk(),now=Date.now(),fresh=[...docs.values()].filter(d=>d.added>t).length;
+ if(!t){if(docs.size<3)return null;return {why:'Tu n\'as encore jamais sauvegardé ta bibliothèque ('+docs.size+' documents).'}}
+ const days=Math.floor((now-t)/864e5);
+ if(days>=7||fresh>=15)return {why:'Dernière sauvegarde : '+(days<1?'aujourd\'hui':days===1?'hier':'il y a '+days+' jours')+(fresh?' · '+fresh+' nouveau'+(fresh>1?'x':'')+' document'+(fresh>1?'s':'')+' depuis':'')+'.'};
+ return null;
+}
+function dotUpdate(){$('#dot').hidden=!bkDue()}
 async function buildBackup(){
  const metas=[],parts=[];let off=0;
  for(const d of docs.values()){
@@ -1669,7 +1682,7 @@ async function doExport(share){
   if(share){await navigator.share({files:[file],title:'Sauvegarde Biblio PDF'})}
   else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=bkName();document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
   try{localStorage.setItem('lastBackup',Date.now())}catch(e){}
-  dotUpdate();toast(share?'Sauvegarde partagée':'Sauvegarde enregistrée dans Téléchargements');
+  dotUpdate();render();toast(share?'Sauvegarde partagée':'Sauvegarde enregistrée dans Téléchargements');
  }catch(e){if(e&&e.name!=='AbortError')toast('Échec de la sauvegarde')}
 }
 async function importBackup(file){
@@ -1719,7 +1732,7 @@ function backupSheet(){
    <button class="btn" id="ba">Étiqueter automatiquement les documents sans étiquette</button>
    <button class="btn" id="bu">Mettre à jour l'appli (internet requis)</button>
    <button class="btn" id="bc">Fermer</button>
-  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 25</p>`;
+  </div><p class="meta" style="font-size:12px;margin-top:12px;text-align:center">Version de l'appli : 26</p>`;
  const close=()=>bg.classList.remove('show');
  $('#bx').onclick=()=>{close();doExport(false)};
  if(canShare)$('#bs').onclick=()=>{close();doExport(true)};
